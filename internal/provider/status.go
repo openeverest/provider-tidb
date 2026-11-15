@@ -41,6 +41,9 @@ func StatusTiDB(c *controller.Context) (controller.Status, error) {
 	if ds := c.GetDataSourceStatus(); ds != nil && !ds.Done {
 		return withDesiredReplicas(c, controller.Restoring(ds.Message)), nil
 	}
+	if c.Instance().StopRequested() {
+		return stopStatus(c)
+	}
 
 	pd := &tidbcorev1.PDGroup{}
 	if err := c.Get(pd, c.Name()); err != nil {

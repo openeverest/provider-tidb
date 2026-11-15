@@ -19,6 +19,8 @@ components:
         type: tiproxy
         parametersSchema: TiproxyParameters
 name: tidb
+lifecycle:
+  stop: {}
 
 # Instance-wide parameters (Instance.spec.parameters), a Go type in
 # definition/types.go.

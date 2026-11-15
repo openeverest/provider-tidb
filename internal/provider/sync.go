@@ -77,6 +77,7 @@ func SyncTiDB(c *controller.Context) error {
 	if err != nil {
 		return err
 	}
+	applyStop(c, cluster)
 	if err := c.Apply(cluster); err != nil {
 		return err
 	}
