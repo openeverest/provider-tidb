@@ -7,6 +7,7 @@ import (
 	"k8s.io/apimachinery/pkg/util/validation/field"
 
 	corev1alpha1 "github.com/openeverest/openeverest/v2/api/core/v1alpha1"
+	"github.com/openeverest/openeverest/v2/contract/definitions"
 	"github.com/openeverest/openeverest/v2/pkg/common"
 	"github.com/openeverest/openeverest/v2/provider-runtime/controller"
 )
@@ -60,7 +61,7 @@ func validateRootSecret(c *controller.Context) error {
 	if err != nil {
 		return fmt.Errorf("get provider spec: %w", err)
 	}
-	if err := controller.ValidateSecretSchema(secret, spec); err != nil {
+	if err := definitions.ValidateSecretSchema(secret, spec); err != nil {
 		return fmt.Errorf("secret %q: %w", ref.Name, err)
 	}
 	return nil
