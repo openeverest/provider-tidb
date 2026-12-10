@@ -118,22 +118,23 @@ spec:
             timeout: 6m
             content: |
               set -e
-              old_uid=$(kubectl -n $NAMESPACE get pod test-instance-tidb-0 -o jsonpath='{.metadata.uid}')
-              kubectl -n $NAMESPACE patch instance test-instance --type=merge \
+              selector=pingcap.com/cluster=test-instance,pingcap.com/component=tidb
+              old_uid=$(kubectl -n $NAMESPACE get pods -l "$selector" -o jsonpath='{.items[0].metadata.uid}')
+              kubectl -n $NAMESPACE patch instances.core.openeverest.io test-instance --type=merge \
                 -p '{"spec":{"parameters":{"tls":{"additionalNames":["tidb.example.com"]}}}}'
               token=
               for i in $(seq 1 60); do
-                token=$(kubectl -n $NAMESPACE get instance test-instance \
+                token=$(kubectl -n $NAMESPACE get instances.core.openeverest.io test-instance \
                   -o jsonpath='{.status.pendingMaintenance[0].approvalToken}')
                 [ -n "$token" ] && break
                 sleep 2
               done
               [ -n "$token" ]
-              kubectl -n $NAMESPACE patch instance test-instance --type=merge \
+              kubectl -n $NAMESPACE patch instances.core.openeverest.io test-instance --type=merge \
                 -p "{\"spec\":{\"maintenance\":{\"approved\":\"$token\"}}}"
               for i in $(seq 1 120); do
-                uid=$(kubectl -n $NAMESPACE get pod test-instance-tidb-0 -o jsonpath='{.metadata.uid}' 2>/dev/null || true)
-                ready=$(kubectl -n $NAMESPACE get instance test-instance \
+                uid=$(kubectl -n $NAMESPACE get pods -l "$selector" -o jsonpath='{.items[0].metadata.uid}' 2>/dev/null || true)
+                ready=$(kubectl -n $NAMESPACE get instances.core.openeverest.io test-instance \
                   -o jsonpath='{.status.conditions[?(@.type=="Ready")].status}' 2>/dev/null || true)
                 if [ -n "$uid" ] && [ "$uid" != "$old_uid" ] && [ "$ready" = "True" ]; then
                   kubectl -n $NAMESPACE get secret test-instance-tidb-server-secret \
