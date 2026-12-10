@@ -23,11 +23,11 @@ const (
 	// approval on a running instance.
 	tlsNamesAnnotation = "tidb.openeverest.io/tls-additional-names"
 
-	// tidbTLSNamesAnnotation is a TiDB pod annotation that changes with the
-	// additional names TiDB's certificate carries, which restarts TiDB to load
-	// it: TiDB reads its MySQL certificate only at startup. TiProxy reloads
-	// its own by itself.
-	tidbTLSNamesAnnotation = "tidb.openeverest.io/tls-names"
+	// tidbTLSNamesEnv is a TiDB container environment variable whose value
+	// changes with the additional names in its certificate. TiDB Operator
+	// ignores pod overlay annotations when deciding whether a pod template
+	// changed, but it rolls a container environment change.
+	tidbTLSNamesEnv = "OPENEVEREST_TLS_NAMES_HASH"
 )
 
 // appliedAdditionalNames returns the additional names to issue the MySQL
@@ -70,12 +70,13 @@ func namesHash(names []string) string {
 	return hex.EncodeToString(sum[:])[:10]
 }
 
-// addTLSNamesRestart sets the TiDB pod annotation from the additional names in
-// TiDB's MySQL certificate, so TiDB restarts once the certificate carrying
-// new names is in its Secret. It reports whether that certificate does not
-// carry the applied names yet: cert-manager reissues it asynchronously.
-// Without additional names there is no annotation, so instances without them
-// don't restart when the provider is upgraded.
+// addTLSNamesRestart sets an environment variable on TiDB's main container
+// from the additional names in TiDB's MySQL certificate, so TiDB restarts once
+// the certificate carrying new names is in its Secret. A pod annotation is not
+// enough: TiDB Operator v2 applies those in place and keeps the old process.
+// It reports whether that certificate does not carry the applied names yet:
+// cert-manager reissues it asynchronously. Without additional names there is
+// no marker, so instances without them don't restart on a provider upgrade.
 func addTLSNamesRestart(c *controller.Context, group *tidbcorev1.TiDBGroup, applied []string) (pending bool, err error) {
 	if !tlsEnabled(tlsParameters(c)) {
 		return false, nil
@@ -93,10 +94,16 @@ func addTLSNamesRestart(c *controller.Context, group *tidbcorev1.TiDBGroup, appl
 	}
 	if len(served) > 0 {
 		pod := group.Spec.Template.Spec.Overlay.Pod
-		if pod.Annotations == nil {
-			pod.Annotations = map[string]string{}
+		if pod.Spec == nil {
+			pod.Spec = &corev1.PodSpec{}
 		}
-		pod.Annotations[tidbTLSNamesAnnotation] = namesHash(served)
+		pod.Spec.Containers = append(pod.Spec.Containers, corev1.Container{
+			Name: tidbcorev1.ContainerNameTiDB,
+			Env: []corev1.EnvVar{{
+				Name:  tidbTLSNamesEnv,
+				Value: namesHash(served),
+			}},
+		})
 	}
 	return !slices.Equal(served, applied), nil
 }

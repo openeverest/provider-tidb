@@ -126,7 +126,7 @@ func TestAddTLSNamesRestart(t *testing.T) {
 		want        string
 		wantPending bool
 	}{
-		{name: "no additional names, no annotation", issuedFor: nil, applied: nil},
+		{name: "no additional names, no restart marker", issuedFor: nil, applied: nil},
 		{name: "certificate carries the names", issuedFor: names, applied: names, want: namesHash(names)},
 		{name: "certificate not reissued yet", issuedFor: nil, applied: names, wantPending: true},
 	}
@@ -141,8 +141,22 @@ func TestAddTLSNamesRestart(t *testing.T) {
 			if pending != tt.wantPending {
 				t.Errorf("pending = %v, want %v", pending, tt.wantPending)
 			}
-			if got := group.Spec.Template.Spec.Overlay.Pod.Annotations[tidbTLSNamesAnnotation]; got != tt.want {
-				t.Errorf("annotation = %q, want %q", got, tt.want)
+			var got string
+			pod := group.Spec.Template.Spec.Overlay.Pod
+			if pod.Spec != nil {
+				for _, container := range pod.Spec.Containers {
+					if container.Name != tidbcorev1.ContainerNameTiDB {
+						continue
+					}
+					for _, env := range container.Env {
+						if env.Name == tidbTLSNamesEnv {
+							got = env.Value
+						}
+					}
+				}
+			}
+			if got != tt.want {
+				t.Errorf("%s = %q, want %q", tidbTLSNamesEnv, got, tt.want)
 			}
 		})
 	}
