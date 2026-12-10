@@ -75,10 +75,10 @@ make deploy-provider-e2e
 make test-integration-e2e
 ```
 
-The `upgrade/` suite checks the upgrade path from the latest released provider
-to this build. It starts from the released chart and image from ghcr (pin one
-with `PROVIDER_RELEASED_VERSION`) and creates an Instance on the released
-default version, then writes rows to it. It then runs `deploy-provider-e2e`
+The `upgrade/` suite checks the upgrade path from the provider release pinned by
+`PROVIDER_RELEASED_VERSION` to this build. It starts from that released chart
+and image from ghcr and creates an Instance on the released default version,
+then writes rows to it. It then runs `deploy-provider-e2e`
 itself, the same `helm upgrade` users run. It fails if any TiDB pod is replaced
 or restarted, or if the Cluster or a group changes generation (a spec rewrite
 the operator would roll out). It also fails if the rows change. When this

@@ -16,8 +16,9 @@ OPERATOR_VERSION ?= v2.0.1
 # installed, and the ones signed by tls.issuer.
 CERT_MANAGER_VERSION ?= v1.20.2
 
-# Released provider chart the upgrade suite starts from; empty means the latest release.
-PROVIDER_RELEASED_VERSION ?=
+# Released provider chart the upgrade suite starts from. Bump this when the
+# previous release's OpenEverest/provider contract becomes the supported base.
+PROVIDER_RELEASED_VERSION ?= 0.3.1
 
 # Image URL to use for building/pushing image targets
 IMG ?= ghcr.io/openeverest/provider-tidb-dev:latest
@@ -249,9 +250,9 @@ deploy-provider-e2e: helm-deps provider-namespace ## Deploy the provider with th
 		--wait --timeout 10m
 
 .PHONY: deploy-provider-released
-deploy-provider-released: ## Deploy the released provider chart (PROVIDER_RELEASED_VERSION, default latest) with the bundled TiDB Operator.
+deploy-provider-released: ## Deploy the pinned released provider chart with the bundled TiDB Operator.
 	helm upgrade --install provider-tidb oci://ghcr.io/openeverest/charts/provider-tidb \
-		$(if $(PROVIDER_RELEASED_VERSION),--version $(PROVIDER_RELEASED_VERSION)) \
+		--version $(PROVIDER_RELEASED_VERSION) \
 		--create-namespace \
 		--namespace provider-system \
 		--wait --timeout 10m
