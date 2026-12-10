@@ -677,13 +677,13 @@ spec:
                       fieldParams:
                         badge: Gi
                         badgeToApi: true
-                        defaultValue: 2
+                        defaultValue: 4
                         label: Memory
                         step: 0.1
                       path: spec.components.tikv.resources.limits.memory
                       uiType: number
                       validation:
-                        min: 0.5
+                        min: 4
                         required: true
                   groupType: line
                   uiType: group
