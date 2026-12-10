@@ -26,9 +26,10 @@ IMG ?= ghcr.io/openeverest/provider-tidb-dev:latest
 # Image URL for OpenEverest controller used in integration tests (must be pre-built).
 OPENEVEREST_CONTROLLER_IMG ?= ghcr.io/openeverest/openeverest-controller-dev:0.0.0
 
-# Split IMG into repository and tag for Helm values
-_IMG_REPO = $(firstword $(subst :, ,$(IMG)))
+# Split IMG into repository and tag for Helm values. Remove only the final
+# colon so registries with a port (e.g. localhost:5000/provider) keep intact.
 _IMG_TAG  = $(lastword $(subst :, ,$(IMG)))
+_IMG_REPO = $(patsubst %:$(_IMG_TAG),%,$(IMG))
 
 # k3d cluster name (must match dev/k3d_config.yaml metadata.name)
 K3D_CLUSTER_NAME ?= provider-tidb-test
