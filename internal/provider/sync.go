@@ -95,6 +95,7 @@ func SyncTiDB(c *controller.Context) error {
 	pd := comps[common.ComponentPD]
 	pdImage := resolveImage(providerSpec, common.ComponentPD, pd)
 	pdGroup := buildPDGroup(c, pd, pdImage)
+	addPDLocationLabels(cluster, pdGroup)
 	if err := addPDDNSWait(c, pdGroup, pdImage); err != nil {
 		return err
 	}
@@ -405,6 +406,7 @@ func buildCluster(c *controller.Context) (*tidbcorev1.Cluster, error) {
 			return nil, err
 		}
 		annotations[tlsNamesAnnotation] = strings.Join(additionalNames(params), ",")
+		annotations[pdLocationLabelsAnnotation] = strings.Join(defaultPDLocationLabels, ",")
 		cluster.Spec.FeatureGates, cluster.Spec.Security = newClusterSessionTokenSigning(c)
 	case err != nil:
 		return nil, err
@@ -419,6 +421,7 @@ func buildCluster(c *controller.Context) (*tidbcorev1.Cluster, error) {
 			return nil, err
 		}
 		annotations[tlsNamesAnnotation] = strings.Join(names, ",")
+		annotations[pdLocationLabelsAnnotation] = existing.Annotations[pdLocationLabelsAnnotation]
 		// Set by syncRequireSecureTransport once TiDB took it.
 		annotations[requireSecureTransportAnnotation] = existing.Annotations[requireSecureTransportAnnotation]
 		// Feature gates are frozen once set, so they change in steps (session_token.go).

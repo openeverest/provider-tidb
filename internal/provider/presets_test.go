@@ -80,6 +80,46 @@ func TestDefaultsAreNotDeprecated(t *testing.T) {
 	}
 }
 
+func TestHAPresetsSpreadReplicatedComponents(t *testing.T) {
+	var values struct {
+		Presets []struct {
+			Name string                                 `json:"name"`
+			Spec corev1alpha1.ClusterInstancePresetSpec `json:"spec"`
+		} `json:"presets"`
+	}
+	readYAML(t, "../../charts/provider-tidb/values.yaml", &values)
+
+	for _, preset := range values.Presets {
+		if preset.Name != "standard" && preset.Name != "analytics" {
+			continue
+		}
+		for component, spec := range preset.Spec.Components {
+			policy := spec.SchedulingPolicy
+			if policy == nil || policy.TopologySpreadConstraints == nil {
+				t.Errorf("preset %s component %s has no topology spread policy", preset.Name, component)
+				continue
+			}
+			byKey := make(map[string]corev1.TopologySpreadConstraint)
+			for _, constraint := range *policy.TopologySpreadConstraints {
+				byKey[constraint.TopologyKey] = constraint
+			}
+			host, ok := byKey[corev1.LabelHostname]
+			if !ok || host.MaxSkew != 1 {
+				t.Errorf("preset %s component %s host spread = %+v, want maxSkew 1", preset.Name, component, host)
+			}
+			zone, ok := byKey[corev1.LabelTopologyZone]
+			if !ok || zone.MaxSkew != 1 || zone.WhenUnsatisfiable != corev1.ScheduleAnyway {
+				t.Errorf("preset %s component %s zone spread = %+v, want best-effort maxSkew 1", preset.Name, component, zone)
+			}
+			if component == "pd" || component == "tikv" || component == "tiflash" {
+				if host.WhenUnsatisfiable != corev1.DoNotSchedule {
+					t.Errorf("preset %s stateful component %s host spread = %+v, want DoNotSchedule", preset.Name, component, host)
+				}
+			}
+		}
+	}
+}
+
 func TestTiKVUIMemoryDefaultsPassValidation(t *testing.T) {
 	var generated struct {
 		Spec struct {

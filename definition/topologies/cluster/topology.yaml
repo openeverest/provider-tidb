@@ -519,6 +519,17 @@ ui:
       label: "Advanced configuration"
       description: "Per-component configuration overrides."
       components:
+        podSchedulingPolicy:
+          uiType: group
+          groupType: bordered
+          label: "Pod scheduling policy"
+          description: "Control how PD, TiKV, TiDB, TiFlash and TiProxy pods are placed across nodes and zones. The standard and analytics presets spread stateful replicas across hosts and prefer separate zones; set your own policy to override those defaults."
+          components:
+            policy:
+              uiType: widget
+              widgetType: podSchedulingPolicy
+          componentsOrder:
+            - policy
         tidbConfig:
           uiType: text
           path: spec.components.tidb.parameters.config
@@ -560,6 +571,7 @@ ui:
             minRows: 3
             maxRows: 8
       componentsOrder:
+        - podSchedulingPolicy
         - tidbConfig
         - tikvConfig
         - pdConfig

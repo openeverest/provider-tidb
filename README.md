@@ -558,6 +558,13 @@ one click in any namespace:
 | `tidb-standard` | 3 | 3 | 2 | — | 2 | A highly available transactional database |
 | `tidb-analytics` | 3 | 3 | 2 | 2 | 2 | Transactions plus analytics on the same data |
 
+The `standard` and `analytics` presets spread stateful replicas across nodes and prefer separate
+zones. New Instances enable PD's `region`, `zone` and `host` location labels; TiDB Operator copies
+the corresponding node labels onto TiKV stores, so PD can place Region replicas across failure
+domains. Existing Instances keep their prior PD configuration. Hand-written Instances can choose
+the same placement through `spec.components.<name>.schedulingPolicy`, and can override PD's
+`location-labels` config.
+
 `tidb-dev` has no redundancy and sets PD's `max-replicas` to `1`, so PD stops trying to place
 three copies of the data on its single TiKV node. To try TiFlash on it, add a `tiflash`
 component with at least 4 GiB of memory; TiFlash is killed for running out of memory at 3 GiB.
