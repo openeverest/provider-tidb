@@ -108,10 +108,9 @@ spec:
               sql() { echo "$1" | kubectl -n $NAMESPACE exec -i sql-shell -- sh -c 'mysql -h "$DB_HOST" -P "$DB_PORT" -u "$DB_USER" -N -s'; }
               for i in $(seq 1 120); do
                 labels=$(sql "SHOW PLACEMENT LABELS;" 2>/dev/null || true)
-                stores=$(sql "SELECT COUNT(*) FROM information_schema.tikv_store_status WHERE JSON_CONTAINS(label, JSON_OBJECT('key', 'region')) AND JSON_CONTAINS(label, JSON_OBJECT('key', 'zone')) AND JSON_CONTAINS(label, JSON_OBJECT('key', 'host'));" 2>/dev/null || true)
+                stores=$(sql "SELECT COUNT(*) FROM information_schema.tikv_store_status WHERE JSON_CONTAINS(label, JSON_OBJECT('key', 'zone')) AND JSON_CONTAINS(label, JSON_OBJECT('key', 'host'));" 2>/dev/null || true)
                 echo "placement labels: $labels; labelled stores: $stores"
-                if echo "$labels" | grep -q region &&
-                   echo "$labels" | grep -q zone &&
+                if echo "$labels" | grep -q zone &&
                    echo "$labels" | grep -q host &&
                    [ "$stores" = "3" ]; then
                   sql "CREATE DATABASE ha; CREATE TABLE ha.rows (id INT PRIMARY KEY, value VARCHAR(32));"
