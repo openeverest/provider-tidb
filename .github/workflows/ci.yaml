@@ -152,6 +152,16 @@ jobs:
       deploy_target: deploy-provider-e2e
     secrets: inherit
 
+  test-integration-ha:
+    name: Integration / HA
+    needs: [lint, build, verify]
+    uses: ./.github/workflows/integration-test.yaml
+    with:
+      make_target: test-integration-ha
+      suite: ha
+      deploy_target: deploy-provider-e2e
+    secrets: inherit
+
   test-integration-upgrade:
     name: Integration / upgrade
     needs: [lint, build, verify]

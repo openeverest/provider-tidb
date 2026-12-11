@@ -178,6 +178,10 @@ test-integration-datasource: ## Run data-source (new instance from backup) integ
 test-integration-e2e: ## Run end-to-end tests against the real TiDB Operator (see deploy-provider-e2e).
 	. ./test/vars.sh && chainsaw test --config ./test/integration/.chainsaw.yaml ./test/integration/e2e
 
+.PHONY: test-integration-ha
+test-integration-ha: ## Run multi-node placement and failure tests against the real TiDB Operator.
+	. ./test/vars.sh && chainsaw test --config ./test/integration/.chainsaw.yaml ./test/integration/ha
+
 .PHONY: test-integration-pitr
 test-integration-pitr: ## Run point-in-time recovery tests against the real TiDB Operator (see deploy-provider-e2e).
 	. ./test/vars.sh && chainsaw test --config ./test/integration/.chainsaw.yaml ./test/integration/pitr

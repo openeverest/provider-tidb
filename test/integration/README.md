@@ -75,6 +75,11 @@ make deploy-provider-e2e
 make test-integration-e2e
 ```
 
+The `ha/` suite uses the real operator on three worker nodes. It verifies host
+and zone placement, PD store labels and disruption budgets, then deletes one
+pod of each mandatory component, restarts the controllers and drains a worker
+while checking continuous SQL access and data integrity.
+
 The `upgrade/` suite checks the upgrade path from the provider release pinned by
 `PROVIDER_RELEASED_VERSION` to this build. It starts from that released chart
 and image from ghcr and creates an Instance on the released default version,

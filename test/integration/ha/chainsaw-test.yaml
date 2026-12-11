@@ -1,0 +1,242 @@
+---
+apiVersion: chainsaw.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: ha
+spec:
+  description: |
+    A three-node TiDB cluster spreads PD and TiKV across hosts, publishes
+    failure-domain labels, protects replicas with disruption budgets, and
+    retains data through pod failures, controller restarts and a node drain.
+  timeouts:
+    assert: 15m
+    error: 5m
+    delete: 5m
+    cleanup: 5m
+
+  catch:
+    - script:
+        content: |
+          for node in $(kubectl get nodes -o name); do kubectl uncordon "$node" || true; done
+    - script:
+        content: kubectl -n $NAMESPACE get instance,pdb,pod,pvc -o yaml
+    - script:
+        content: kubectl -n $NAMESPACE get cluster,pdgroup,tikvgroup,tidbgroup,pd,tikv,tidb -o yaml
+    - podLogs:
+        namespace: provider-system
+        selector: app.kubernetes.io/name=provider-tidb
+        tail: 200
+    - podLogs:
+        namespace: provider-system
+        selector: app.kubernetes.io/component=tidb-operator
+        tail: 100
+
+  steps:
+    - name: label-failure-domains
+      try:
+        - script:
+            content: |
+              set -e
+              i=0
+              for node in $(kubectl get nodes -o name | sort); do
+                zone="zone-$((i % 3))"
+                kubectl label "$node" topology.kubernetes.io/zone="$zone" --overwrite
+                i=$((i + 1))
+              done
+              [ "$i" -ge 3 ]
+
+    - name: operator-and-provider-deployed
+      try:
+        - assert:
+            file: ../e2e/00-assert.yaml
+
+    - name: create-ha-instance
+      try:
+        - apply:
+            file: 10-instance.yaml
+        - script:
+            timeout: 12m
+            content: |
+              set -e
+              for i in $(seq 1 144); do
+                ready=$(kubectl -n $NAMESPACE get instances.core.openeverest.io ha-instance \
+                  -o jsonpath='{.status.conditions[?(@.type=="Ready")].status}' 2>/dev/null || true)
+                [ "$ready" = "True" ] && exit 0
+                sleep 5
+              done
+              exit 1
+
+    - name: verify-placement-labels-and-budgets
+      try:
+        - script:
+            timeout: 6m
+            content: |
+              set -e
+              for component in pd tikv; do
+                selector="pingcap.com/cluster=ha-instance,pingcap.com/component=$component"
+                [ "$(kubectl -n $NAMESPACE get pods -l "$selector" -o name | wc -l)" -eq 3 ]
+                hosts=$(kubectl -n $NAMESPACE get pods -l "$selector" \
+                  -o jsonpath='{range .items[*]}{.spec.nodeName}{"\n"}{end}' | sort -u | wc -l)
+                echo "$component occupies $hosts hosts"
+                [ "$hosts" -eq 3 ]
+              done
+              for entry in pd:3 tikv:3 tidb:2; do
+                component=${entry%%:*}
+                wanted=${entry##*:}
+                pdb=ha-instance-$component-pdb
+                for i in $(seq 1 60); do
+                  max=$(kubectl -n $NAMESPACE get pdb "$pdb" -o jsonpath='{.spec.maxUnavailable}' 2>/dev/null || true)
+                  healthy=$(kubectl -n $NAMESPACE get pdb "$pdb" -o jsonpath='{.status.currentHealthy}' 2>/dev/null || true)
+                  expected=$(kubectl -n $NAMESPACE get pdb "$pdb" -o jsonpath='{.status.expectedPods}' 2>/dev/null || true)
+                  if [ "$max" = "1" ] && [ "$healthy" = "$wanted" ] && [ "$expected" = "$wanted" ]; then
+                    break
+                  fi
+                  sleep 2
+                done
+                [ "$max" = "1" ]
+                [ "$healthy" = "$wanted" ]
+                [ "$expected" = "$wanted" ]
+              done
+        - apply:
+            file: ../e2e/50-sql-shell.yaml
+        - assert:
+            file: ../e2e/50-assert.yaml
+        - script:
+            timeout: 6m
+            content: |
+              set -e
+              sql() { echo "$1" | kubectl -n $NAMESPACE exec -i sql-shell -- sh -c 'mysql -h "$DB_HOST" -P "$DB_PORT" -u "$DB_USER" -N -s'; }
+              for i in $(seq 1 60); do
+                labels=$(sql "SHOW PLACEMENT LABELS;" 2>/dev/null || true)
+                stores=$(sql "SELECT COUNT(*) FROM information_schema.tikv_store_status WHERE label LIKE '%\"key\": \"region\"%' AND label LIKE '%\"key\": \"zone\"%' AND label LIKE '%\"key\": \"host\"%';" 2>/dev/null || true)
+                echo "placement labels: $labels; labelled stores: $stores"
+                if echo "$labels" | grep -q region &&
+                   echo "$labels" | grep -q zone &&
+                   echo "$labels" | grep -q host &&
+                   [ "$stores" = "3" ]; then
+                  sql "CREATE DATABASE ha; CREATE TABLE ha.rows (id INT PRIMARY KEY, value VARCHAR(32));"
+                  sql "INSERT INTO ha.rows WITH RECURSIVE s(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM s WHERE n < 1000) SELECT n, MD5(n) FROM s;"
+                  exit 0
+                fi
+                sleep 5
+              done
+              exit 1
+
+    - name: pod-failures-preserve-data
+      try:
+        - script:
+            timeout: 12m
+            content: |
+              set -e
+              restart_component() {
+                component=$1
+                group=$2
+                selector="pingcap.com/cluster=ha-instance,pingcap.com/component=$component"
+                pod=$(kubectl -n $NAMESPACE get pods -l "$selector" -o jsonpath='{.items[0].metadata.name}')
+                old_uid=$(kubectl -n $NAMESPACE get pod "$pod" -o jsonpath='{.metadata.uid}')
+                kubectl -n $NAMESPACE delete pod "$pod" --wait=false
+                for i in $(seq 1 120); do
+                  uid=$(kubectl -n $NAMESPACE get pods -l "$selector" -o jsonpath='{.items[0].metadata.uid}' 2>/dev/null || true)
+                  ready=$(kubectl -n $NAMESPACE get "$group" ha-instance -o jsonpath='{.status.readyReplicas}' 2>/dev/null || true)
+                  desired=$(kubectl -n $NAMESPACE get "$group" ha-instance -o jsonpath='{.spec.replicas}' 2>/dev/null || true)
+                  if [ -n "$uid" ] && [ "$uid" != "$old_uid" ] && [ "$ready" = "$desired" ]; then
+                    return 0
+                  fi
+                  sleep 3
+                done
+                echo "$component did not recover after pod deletion"
+                return 1
+              }
+              restart_component pd pdgroup
+              restart_component tikv tikvgroup
+              restart_component tidb tidbgroup
+              rows=$(echo "SELECT COUNT(*), SUM(id) FROM ha.rows;" |
+                kubectl -n $NAMESPACE exec -i sql-shell -- sh -c 'mysql -h "$DB_HOST" -P "$DB_PORT" -u "$DB_USER" -N -s')
+              echo "rows after pod failures: $rows"
+              [ "$rows" = "$(printf '1000\t500500')" ]
+
+    - name: controller-restarts-preserve-data
+      try:
+        - script:
+            timeout: 6m
+            content: |
+              set -e
+              kubectl -n provider-system delete pods -l app.kubernetes.io/name=provider-tidb
+              kubectl -n provider-system delete pods -l app.kubernetes.io/component=tidb-operator
+              kubectl -n provider-system rollout status deployment/provider-tidb --timeout=5m
+              kubectl -n provider-system rollout status deployment/tidb-operator --timeout=5m
+              for i in $(seq 1 60); do
+                available=$(kubectl -n $NAMESPACE get instances.core.openeverest.io ha-instance \
+                  -o jsonpath='{.status.conditions[?(@.type=="Available")].status}' 2>/dev/null || true)
+                ready=$(kubectl -n $NAMESPACE get instances.core.openeverest.io ha-instance \
+                  -o jsonpath='{.status.conditions[?(@.type=="Ready")].status}' 2>/dev/null || true)
+                [ "$available" = "True" ] && [ "$ready" = "True" ] && break
+                sleep 2
+              done
+              [ "$available" = "True" ]
+              [ "$ready" = "True" ]
+              rows=$(echo "SELECT COUNT(*), SUM(id) FROM ha.rows;" |
+                kubectl -n $NAMESPACE exec -i sql-shell -- sh -c 'mysql -h "$DB_HOST" -P "$DB_PORT" -u "$DB_USER" -N -s')
+              [ "$rows" = "$(printf '1000\t500500')" ]
+
+    - name: node-drain-preserves-data
+      try:
+        - script:
+            timeout: 15m
+            content: |
+              set -e
+              selector=pingcap.com/cluster=ha-instance,pingcap.com/component=tikv
+              node=$(kubectl -n $NAMESPACE get pods -l "$selector" -o jsonpath='{.items[0].spec.nodeName}')
+              [ -n "$node" ]
+              echo "draining $node"
+              kubectl drain "$node" \
+                --pod-selector=pingcap.com/cluster=ha-instance \
+                --ignore-daemonsets \
+                --delete-emptydir-data \
+                --timeout=10m
+              [ "$(kubectl -n $NAMESPACE get pods -l pingcap.com/cluster=ha-instance --field-selector spec.nodeName="$node" -o name | wc -l)" -eq 0 ]
+              rows=$(echo "SELECT COUNT(*), SUM(id) FROM ha.rows;" |
+                kubectl -n $NAMESPACE exec -i sql-shell -- sh -c 'mysql -h "$DB_HOST" -P "$DB_PORT" -u "$DB_USER" -N -s')
+              echo "rows while node is drained: $rows"
+              [ "$rows" = "$(printf '1000\t500500')" ]
+              available=$(kubectl -n $NAMESPACE get instances.core.openeverest.io ha-instance \
+                -o jsonpath='{.status.conditions[?(@.type=="Available")].status}')
+              [ "$available" = "True" ]
+              kubectl uncordon "$node"
+              for i in $(seq 1 180); do
+                ready=$(kubectl -n $NAMESPACE get instances.core.openeverest.io ha-instance \
+                  -o jsonpath='{.status.conditions[?(@.type=="Ready")].status}' 2>/dev/null || true)
+                [ "$ready" = "True" ] && exit 0
+                sleep 5
+              done
+              exit 1
+
+    - name: final-data-check
+      try:
+        - script:
+            content: |
+              set -e
+              sql() { echo "$1" | kubectl -n $NAMESPACE exec -i sql-shell -- sh -c 'mysql -h "$DB_HOST" -P "$DB_PORT" -u "$DB_USER" -N -s'; }
+              rows=$(sql "SELECT COUNT(*), SUM(id) FROM ha.rows;")
+              echo "rows after recovery: $rows"
+              [ "$rows" = "$(printf '1000\t500500')" ]
+              sql "ADMIN CHECK TABLE ha.rows;"
+
+    - name: delete-instance
+      try:
+        - delete:
+            ref:
+              apiVersion: core.openeverest.io/v1alpha1
+              kind: Instance
+              name: ha-instance
+        - wait:
+            apiVersion: core.openeverest.io/v1alpha1
+            kind: Instance
+            name: ha-instance
+            for:
+              deletion: {}
+        - script:
+            content: |
+              set -e
+              [ "$(kubectl -n $NAMESPACE get pdb -l pingcap.com/cluster=ha-instance -o name | wc -l)" -eq 0 ]
+              [ "$(kubectl -n $NAMESPACE get pods -l pingcap.com/cluster=ha-instance -o name | wc -l)" -eq 0 ]
