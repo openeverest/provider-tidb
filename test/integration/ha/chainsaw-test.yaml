@@ -85,15 +85,15 @@ spec:
                 wanted=${entry##*:}
                 pdb=ha-instance-$component-pdb
                 for i in $(seq 1 60); do
-                  max=$(kubectl -n $NAMESPACE get pdb "$pdb" -o jsonpath='{.spec.maxUnavailable}' 2>/dev/null || true)
+                  min=$(kubectl -n $NAMESPACE get pdb "$pdb" -o jsonpath='{.spec.minAvailable}' 2>/dev/null || true)
                   healthy=$(kubectl -n $NAMESPACE get pdb "$pdb" -o jsonpath='{.status.currentHealthy}' 2>/dev/null || true)
                   expected=$(kubectl -n $NAMESPACE get pdb "$pdb" -o jsonpath='{.status.expectedPods}' 2>/dev/null || true)
-                  if [ "$max" = "1" ] && [ "$healthy" = "$wanted" ] && [ "$expected" = "$wanted" ]; then
+                  if [ "$min" = "$((wanted - 1))" ] && [ "$healthy" = "$wanted" ] && [ "$expected" = "$wanted" ]; then
                     break
                   fi
                   sleep 2
                 done
-                [ "$max" = "1" ]
+                [ "$min" = "$((wanted - 1))" ]
                 [ "$healthy" = "$wanted" ]
                 [ "$expected" = "$wanted" ]
               done
