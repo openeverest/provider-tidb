@@ -76,7 +76,7 @@ func buildPodDisruptionBudget(c *controller.Context, component componentReplicas
 	}
 	labels := c.PodLabels(component.name)
 	labels[tidbcorev1.LabelKeyCluster] = c.Name()
-	maxUnavailable := intstr.FromInt32(1)
+	minAvailable := intstr.FromInt32(replicas - 1)
 	return &policyv1.PodDisruptionBudget{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      podDisruptionBudgetName(c.Name(), component.name),
@@ -84,8 +84,8 @@ func buildPodDisruptionBudget(c *controller.Context, component componentReplicas
 			Labels:    labels,
 		},
 		Spec: policyv1.PodDisruptionBudgetSpec{
-			MaxUnavailable: &maxUnavailable,
-			Selector:       &metav1.LabelSelector{MatchLabels: labels},
+			MinAvailable: &minAvailable,
+			Selector:     &metav1.LabelSelector{MatchLabels: labels},
 		},
 	}, true
 }

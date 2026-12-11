@@ -47,8 +47,8 @@ func TestBuildPodDisruptionBudget(t *testing.T) {
 			if pdb.Name != podDisruptionBudgetName(in.Name, tt.component) {
 				t.Errorf("name = %q, want %q", pdb.Name, podDisruptionBudgetName(in.Name, tt.component))
 			}
-			if pdb.Spec.MaxUnavailable == nil || pdb.Spec.MaxUnavailable.IntValue() != 1 {
-				t.Errorf("maxUnavailable = %v, want 1", pdb.Spec.MaxUnavailable)
+			if pdb.Spec.MinAvailable == nil || int32(pdb.Spec.MinAvailable.IntValue()) != *tt.replicas-1 {
+				t.Errorf("minAvailable = %v, want %d", pdb.Spec.MinAvailable, *tt.replicas-1)
 			}
 			selector := pdb.Spec.Selector.MatchLabels
 			if selector[tidbcorev1.LabelKeyCluster] != in.Name || selector[controller.ComponentLabel] != tt.component {
@@ -71,7 +71,7 @@ func TestPodDisruptionBudgetAppliesWhenComponentUsesDefaultReplicas(t *testing.T
 	if !wanted {
 		t.Fatal("default two-replica TiDB has no disruption budget")
 	}
-	if pdb.Spec.MaxUnavailable == nil || pdb.Spec.MaxUnavailable.IntValue() != 1 {
-		t.Errorf("maxUnavailable = %v, want 1", pdb.Spec.MaxUnavailable)
+	if pdb.Spec.MinAvailable == nil || pdb.Spec.MinAvailable.IntValue() != 1 {
+		t.Errorf("minAvailable = %v, want 1", pdb.Spec.MinAvailable)
 	}
 }
