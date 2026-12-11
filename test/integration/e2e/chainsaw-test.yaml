@@ -112,6 +112,41 @@ spec:
             content: |
               kubectl -n $NAMESPACE exec sql-shell -- sh -c 'mysql -h "$DB_HOST" -P "$DB_PORT" -u "$DB_USER" --ssl-mode=DISABLED -N -s -e "SELECT 1"'
 
+    - name: tls-additional-name-restarts-tidb
+      try:
+        - script:
+            timeout: 6m
+            content: |
+              set -e
+              selector=pingcap.com/cluster=test-instance,pingcap.com/component=tidb
+              old_uid=$(kubectl -n $NAMESPACE get pods -l "$selector" -o jsonpath='{.items[0].metadata.uid}')
+              kubectl -n $NAMESPACE patch instances.core.openeverest.io test-instance --type=merge \
+                -p '{"spec":{"parameters":{"tls":{"additionalNames":["tidb.example.com"]}}}}'
+              token=
+              for i in $(seq 1 60); do
+                token=$(kubectl -n $NAMESPACE get instances.core.openeverest.io test-instance \
+                  -o jsonpath='{.status.pendingMaintenance[0].approvalToken}')
+                [ -n "$token" ] && break
+                sleep 2
+              done
+              [ -n "$token" ]
+              kubectl -n $NAMESPACE patch instances.core.openeverest.io test-instance --type=merge \
+                -p "{\"spec\":{\"maintenance\":{\"approved\":\"$token\"}}}"
+              for i in $(seq 1 120); do
+                uid=$(kubectl -n $NAMESPACE get pods -l "$selector" -o jsonpath='{.items[0].metadata.uid}' 2>/dev/null || true)
+                ready=$(kubectl -n $NAMESPACE get instances.core.openeverest.io test-instance \
+                  -o jsonpath='{.status.conditions[?(@.type=="Ready")].status}' 2>/dev/null || true)
+                if [ -n "$uid" ] && [ "$uid" != "$old_uid" ] && [ "$ready" = "True" ]; then
+                  kubectl -n $NAMESPACE get secret test-instance-tidb-server-secret \
+                    -o jsonpath='{.data.tls\.crt}' | base64 -d |
+                    openssl x509 -noout -checkhost tidb.example.com
+                  exit 0
+                fi
+                sleep 2
+              done
+              echo "TiDB did not restart after its MySQL certificate changed"
+              exit 1
+
     - name: tikv-scale-out
       try:
         # sql-shell comes from require-tls and lives until the test ends.

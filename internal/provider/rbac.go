@@ -20,6 +20,8 @@ package provider
 // +kubebuilder:rbac:groups="",resources=services,verbs=get;list;watch;create;update;patch;delete
 // The runtime counts the pods labelled via Context.PodLabels into status.components.
 // +kubebuilder:rbac:groups="",resources=pods,verbs=get;list;watch
+// The provider creates one PodDisruptionBudget per replicated component.
+// +kubebuilder:rbac:groups=policy,resources=poddisruptionbudgets,verbs=get;list;watch;create;update;patch;delete
 
 // TiDB Operator v2 resources managed by this provider:
 // +kubebuilder:rbac:groups=core.pingcap.com,resources=clusters,verbs=get;list;watch;create;update;patch;delete

@@ -227,6 +227,14 @@ presets:
             limits: {cpu: "2", memory: 4Gi}
           storage:
             size: 20Gi
+          schedulingPolicy:
+            topologySpreadConstraints:
+              - maxSkew: 1
+                topologyKey: kubernetes.io/hostname
+                whenUnsatisfiable: DoNotSchedule
+              - maxSkew: 1
+                topologyKey: topology.kubernetes.io/zone
+                whenUnsatisfiable: ScheduleAnyway
         tikv:
           type: tikv
           replicas: 3
@@ -234,16 +242,40 @@ presets:
             limits: {cpu: "4", memory: 16Gi}
           storage:
             size: 100Gi
+          schedulingPolicy:
+            topologySpreadConstraints:
+              - maxSkew: 1
+                topologyKey: kubernetes.io/hostname
+                whenUnsatisfiable: DoNotSchedule
+              - maxSkew: 1
+                topologyKey: topology.kubernetes.io/zone
+                whenUnsatisfiable: ScheduleAnyway
         tidb:
           type: tidb
           replicas: 2
           resources:
             limits: {cpu: "4", memory: 8Gi}
+          schedulingPolicy:
+            topologySpreadConstraints:
+              - maxSkew: 1
+                topologyKey: kubernetes.io/hostname
+                whenUnsatisfiable: ScheduleAnyway
+              - maxSkew: 1
+                topologyKey: topology.kubernetes.io/zone
+                whenUnsatisfiable: ScheduleAnyway
         tiproxy:
           type: tiproxy
           replicas: 2
           resources:
             limits: {cpu: "2", memory: 2Gi}
+          schedulingPolicy:
+            topologySpreadConstraints:
+              - maxSkew: 1
+                topologyKey: kubernetes.io/hostname
+                whenUnsatisfiable: ScheduleAnyway
+              - maxSkew: 1
+                topologyKey: topology.kubernetes.io/zone
+                whenUnsatisfiable: ScheduleAnyway
   # The standard cluster plus two TiFlash nodes, so tables can keep two
   # columnar replicas for analytical queries (HTAP). TiFlash runs the joins and
   # aggregations of those queries in memory: with 16Gi it ran out of memory under
@@ -266,6 +298,14 @@ presets:
             limits: {cpu: "2", memory: 4Gi}
           storage:
             size: 20Gi
+          schedulingPolicy:
+            topologySpreadConstraints:
+              - maxSkew: 1
+                topologyKey: kubernetes.io/hostname
+                whenUnsatisfiable: DoNotSchedule
+              - maxSkew: 1
+                topologyKey: topology.kubernetes.io/zone
+                whenUnsatisfiable: ScheduleAnyway
         tikv:
           type: tikv
           replicas: 3
@@ -273,16 +313,40 @@ presets:
             limits: {cpu: "4", memory: 16Gi}
           storage:
             size: 100Gi
+          schedulingPolicy:
+            topologySpreadConstraints:
+              - maxSkew: 1
+                topologyKey: kubernetes.io/hostname
+                whenUnsatisfiable: DoNotSchedule
+              - maxSkew: 1
+                topologyKey: topology.kubernetes.io/zone
+                whenUnsatisfiable: ScheduleAnyway
         tidb:
           type: tidb
           replicas: 2
           resources:
             limits: {cpu: "4", memory: 8Gi}
+          schedulingPolicy:
+            topologySpreadConstraints:
+              - maxSkew: 1
+                topologyKey: kubernetes.io/hostname
+                whenUnsatisfiable: ScheduleAnyway
+              - maxSkew: 1
+                topologyKey: topology.kubernetes.io/zone
+                whenUnsatisfiable: ScheduleAnyway
         tiproxy:
           type: tiproxy
           replicas: 2
           resources:
             limits: {cpu: "2", memory: 2Gi}
+          schedulingPolicy:
+            topologySpreadConstraints:
+              - maxSkew: 1
+                topologyKey: kubernetes.io/hostname
+                whenUnsatisfiable: ScheduleAnyway
+              - maxSkew: 1
+                topologyKey: topology.kubernetes.io/zone
+                whenUnsatisfiable: ScheduleAnyway
         tiflash:
           type: tiflash
           replicas: 2
@@ -290,6 +354,14 @@ presets:
             limits: {cpu: "4", memory: 32Gi}
           storage:
             size: 100Gi
+          schedulingPolicy:
+            topologySpreadConstraints:
+              - maxSkew: 1
+                topologyKey: kubernetes.io/hostname
+                whenUnsatisfiable: DoNotSchedule
+              - maxSkew: 1
+                topologyKey: topology.kubernetes.io/zone
+                whenUnsatisfiable: ScheduleAnyway
 
 # -- Additional environment variables to set on the provider container
 extraEnv: []

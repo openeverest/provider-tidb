@@ -16,8 +16,9 @@ OPERATOR_VERSION ?= v2.0.1
 # installed, and the ones signed by tls.issuer.
 CERT_MANAGER_VERSION ?= v1.20.2
 
-# Released provider chart the upgrade suite starts from; empty means the latest release.
-PROVIDER_RELEASED_VERSION ?=
+# Released provider chart the upgrade suite starts from. Bump this when the
+# previous release's OpenEverest/provider contract becomes the supported base.
+PROVIDER_RELEASED_VERSION ?= 0.3.1
 
 # Image URL to use for building/pushing image targets
 IMG ?= ghcr.io/openeverest/provider-tidb-dev:latest
@@ -25,9 +26,10 @@ IMG ?= ghcr.io/openeverest/provider-tidb-dev:latest
 # Image URL for OpenEverest controller used in integration tests (must be pre-built).
 OPENEVEREST_CONTROLLER_IMG ?= ghcr.io/openeverest/openeverest-controller-dev:0.0.0
 
-# Split IMG into repository and tag for Helm values
-_IMG_REPO = $(firstword $(subst :, ,$(IMG)))
+# Split IMG into repository and tag for Helm values. Remove only the final
+# colon so registries with a port (e.g. localhost:5000/provider) keep intact.
 _IMG_TAG  = $(lastword $(subst :, ,$(IMG)))
+_IMG_REPO = $(patsubst %:$(_IMG_TAG),%,$(IMG))
 
 # k3d cluster name (must match dev/k3d_config.yaml metadata.name)
 K3D_CLUSTER_NAME ?= provider-tidb-test
@@ -176,6 +178,10 @@ test-integration-datasource: ## Run data-source (new instance from backup) integ
 test-integration-e2e: ## Run end-to-end tests against the real TiDB Operator (see deploy-provider-e2e).
 	. ./test/vars.sh && chainsaw test --config ./test/integration/.chainsaw.yaml ./test/integration/e2e
 
+.PHONY: test-integration-ha
+test-integration-ha: ## Run multi-node placement and failure tests against the real TiDB Operator.
+	. ./test/vars.sh && chainsaw test --config ./test/integration/.chainsaw.yaml ./test/integration/ha
+
 .PHONY: test-integration-pitr
 test-integration-pitr: ## Run point-in-time recovery tests against the real TiDB Operator (see deploy-provider-e2e).
 	. ./test/vars.sh && chainsaw test --config ./test/integration/.chainsaw.yaml ./test/integration/pitr
@@ -249,9 +255,9 @@ deploy-provider-e2e: helm-deps provider-namespace ## Deploy the provider with th
 		--wait --timeout 10m
 
 .PHONY: deploy-provider-released
-deploy-provider-released: ## Deploy the released provider chart (PROVIDER_RELEASED_VERSION, default latest) with the bundled TiDB Operator.
+deploy-provider-released: ## Deploy the pinned released provider chart with the bundled TiDB Operator.
 	helm upgrade --install provider-tidb oci://ghcr.io/openeverest/charts/provider-tidb \
-		$(if $(PROVIDER_RELEASED_VERSION),--version $(PROVIDER_RELEASED_VERSION)) \
+		--version $(PROVIDER_RELEASED_VERSION) \
 		--create-namespace \
 		--namespace provider-system \
 		--wait --timeout 10m

@@ -162,7 +162,9 @@ Ordered by value/effort; each phase is independently shippable.
 ### Phase 5 — Advanced topologies & tuning
 - **Heterogeneous groups** (e.g. separate TP and AP `TiDBGroup`s).
 - **PD micro-service mode** (`ms`: TSO / Scheduling / Router / ResourceManager).
-- **PlacementPolicy** integration; advanced scheduling (affinity, topology spread, tolerations).
+- **PlacementPolicy** integration.
+- Advanced scheduling (affinity, topology spread, tolerations), HA preset failure-domain
+  placement, and PodDisruptionBudgets (done).
 - **Presets** (`InstancePreset`) for common sizings; custom **secrets/configmaps** types.
 
 ### Later / under evaluation

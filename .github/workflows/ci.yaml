@@ -5,6 +5,8 @@ on:
   pull_request:
   push:
     branches: [main]
+  schedule:
+    - cron: "0 3 * * *"
 
 # Cancel in-progress runs for the same branch/PR when a new commit arrives.
 # On main we let runs queue so every commit is validated.
@@ -150,13 +152,18 @@ jobs:
       deploy_target: deploy-provider-e2e
     secrets: inherit
 
+  test-integration-ha:
+    name: Integration / HA
+    needs: [lint, build, verify]
+    uses: ./.github/workflows/integration-test.yaml
+    with:
+      make_target: test-integration-ha
+      suite: ha
+      deploy_target: deploy-provider-e2e
+    secrets: inherit
+
   test-integration-upgrade:
     name: Integration / upgrade
-    # The latest release (0.2.x) can't be installed on core with backup
-    # storage classes: its BackupClass has no spec.backupStorageClasses, which
-    # the CRD requires. OpenEverest v2 previews are fresh installs; turn this
-    # back on once a release built for v2.0.0-alpha.1 exists.
-    if: false
     needs: [lint, build, verify]
     uses: ./.github/workflows/integration-test.yaml
     with:

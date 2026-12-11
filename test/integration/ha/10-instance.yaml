@@ -1,0 +1,45 @@
+apiVersion: core.openeverest.io/v1alpha1
+kind: Instance
+metadata:
+  name: ha-instance
+spec:
+  providerRef:
+    name: tidb
+  version: "8.5.8"
+  parameters:
+    tls:
+      mode: preferTLS
+  topology:
+    type: cluster
+  components:
+    pd:
+      type: pd
+      replicas: 3
+      resources:
+        limits: {cpu: "500m", memory: 512Mi}
+      storage:
+        size: 2Gi
+      schedulingPolicy:
+        topologySpreadConstraints:
+          - {maxSkew: 1, topologyKey: kubernetes.io/hostname, whenUnsatisfiable: DoNotSchedule}
+          - {maxSkew: 1, topologyKey: topology.kubernetes.io/zone, whenUnsatisfiable: ScheduleAnyway}
+    tikv:
+      type: tikv
+      replicas: 3
+      resources:
+        limits: {cpu: "1", memory: 4Gi}
+      storage:
+        size: 10Gi
+      schedulingPolicy:
+        topologySpreadConstraints:
+          - {maxSkew: 1, topologyKey: kubernetes.io/hostname, whenUnsatisfiable: DoNotSchedule}
+          - {maxSkew: 1, topologyKey: topology.kubernetes.io/zone, whenUnsatisfiable: ScheduleAnyway}
+    tidb:
+      type: tidb
+      replicas: 2
+      resources:
+        limits: {cpu: "500m", memory: 512Mi}
+      schedulingPolicy:
+        topologySpreadConstraints:
+          - {maxSkew: 1, topologyKey: kubernetes.io/hostname, whenUnsatisfiable: ScheduleAnyway}
+          - {maxSkew: 1, topologyKey: topology.kubernetes.io/zone, whenUnsatisfiable: ScheduleAnyway}

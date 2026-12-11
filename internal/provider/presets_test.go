@@ -1,9 +1,13 @@
 package provider
 
 import (
+	"fmt"
 	"os"
+	"strconv"
 	"testing"
 
+	corev1 "k8s.io/api/core/v1"
+	"k8s.io/apimachinery/pkg/api/resource"
 	"sigs.k8s.io/yaml"
 
 	corev1alpha1 "github.com/openeverest/openeverest/v2/api/core/v1alpha1"
@@ -73,6 +77,117 @@ func TestDefaultsAreNotDeprecated(t *testing.T) {
 	}
 	if !found {
 		t.Errorf("default bundle %q is not in the catalog", spec.DefaultVersion)
+	}
+}
+
+func TestHAPresetsSpreadReplicatedComponents(t *testing.T) {
+	var values struct {
+		Presets []struct {
+			Name string                                 `json:"name"`
+			Spec corev1alpha1.ClusterInstancePresetSpec `json:"spec"`
+		} `json:"presets"`
+	}
+	readYAML(t, "../../charts/provider-tidb/values.yaml", &values)
+
+	for _, preset := range values.Presets {
+		if preset.Name != "standard" && preset.Name != "analytics" {
+			continue
+		}
+		for component, spec := range preset.Spec.Components {
+			policy := spec.SchedulingPolicy
+			if policy == nil || policy.TopologySpreadConstraints == nil {
+				t.Errorf("preset %s component %s has no topology spread policy", preset.Name, component)
+				continue
+			}
+			byKey := make(map[string]corev1.TopologySpreadConstraint)
+			for _, constraint := range *policy.TopologySpreadConstraints {
+				byKey[constraint.TopologyKey] = constraint
+			}
+			host, ok := byKey[corev1.LabelHostname]
+			if !ok || host.MaxSkew != 1 {
+				t.Errorf("preset %s component %s host spread = %+v, want maxSkew 1", preset.Name, component, host)
+			}
+			zone, ok := byKey[corev1.LabelTopologyZone]
+			if !ok || zone.MaxSkew != 1 || zone.WhenUnsatisfiable != corev1.ScheduleAnyway {
+				t.Errorf("preset %s component %s zone spread = %+v, want best-effort maxSkew 1", preset.Name, component, zone)
+			}
+			if component == "pd" || component == "tikv" || component == "tiflash" {
+				if host.WhenUnsatisfiable != corev1.DoNotSchedule {
+					t.Errorf("preset %s stateful component %s host spread = %+v, want DoNotSchedule", preset.Name, component, host)
+				}
+			}
+		}
+	}
+}
+
+func TestTiKVUIMemoryDefaultsPassValidation(t *testing.T) {
+	var generated struct {
+		Spec struct {
+			UISchema map[string]any `json:"uiSchema"`
+		} `json:"spec"`
+	}
+	readYAML(t, "../../charts/provider-tidb/generated/provider-spec.yaml", &generated)
+
+	const path = "spec.components.tikv.resources.limits.memory"
+	var field map[string]any
+	var walk func(any)
+	walk = func(node any) {
+		switch n := node.(type) {
+		case map[string]any:
+			if n["path"] == path {
+				field = n
+				return
+			}
+			for _, value := range n {
+				walk(value)
+			}
+		case []any:
+			for _, value := range n {
+				walk(value)
+			}
+		}
+	}
+	walk(generated.Spec.UISchema)
+	if field == nil {
+		t.Fatalf("UI schema has no field at %s", path)
+	}
+
+	params, ok := field["fieldParams"].(map[string]any)
+	if !ok {
+		t.Fatalf("%s has no fieldParams", path)
+	}
+	validation, ok := field["validation"].(map[string]any)
+	if !ok {
+		t.Fatalf("%s has no validation", path)
+	}
+	for name, value := range map[string]any{
+		"default": params["defaultValue"],
+		"minimum": validation["min"],
+	} {
+		number, ok := value.(float64)
+		if !ok {
+			t.Fatalf("%s %s = %#v, want a number", path, name, value)
+		}
+		quantity, err := resource.ParseQuantity(strconv.FormatFloat(number, 'f', -1, 64) + "Gi")
+		if err != nil {
+			t.Fatalf("parsing %s %s: %v", path, name, err)
+		}
+
+		instance := testInstance("8.5.2")
+		tikv := instance.Spec.Components["tikv"]
+		tikv.Resources = &corev1.ResourceRequirements{
+			Limits: corev1.ResourceList{corev1.ResourceMemory: quantity},
+		}
+		instance.Spec.Components["tikv"] = tikv
+		if err := validateAll(validationContext(t, instance, testProvider())); err != nil {
+			t.Errorf("%s %s %s does not pass provider validation: %v", path, name, quantity.String(), err)
+		}
+	}
+
+	defaultValue := params["defaultValue"].(float64)
+	minimum := validation["min"].(float64)
+	if defaultValue < minimum {
+		t.Errorf("%s default %s is below minimum %s", path, fmt.Sprint(defaultValue), fmt.Sprint(minimum))
 	}
 }
 

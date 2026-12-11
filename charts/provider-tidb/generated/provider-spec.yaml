@@ -280,6 +280,17 @@ spec:
                 multiline: true
               path: spec.components.pd.parameters.config
               uiType: text
+            podSchedulingPolicy:
+              components:
+                policy:
+                  uiType: widget
+                  widgetType: podSchedulingPolicy
+              componentsOrder:
+                - policy
+              description: Control how PD, TiKV, TiDB, TiFlash and TiProxy pods are placed across nodes and zones. The standard and analytics presets spread stateful replicas across hosts and prefer separate zones; set your own policy to override those defaults.
+              groupType: bordered
+              label: Pod scheduling policy
+              uiType: group
             tidbConfig:
               fieldParams:
                 label: TiDB configuration (TOML)
@@ -313,6 +324,7 @@ spec:
               path: spec.components.tiproxy.parameters.config
               uiType: text
           componentsOrder:
+            - podSchedulingPolicy
             - tidbConfig
             - tikvConfig
             - pdConfig
@@ -677,13 +689,13 @@ spec:
                       fieldParams:
                         badge: Gi
                         badgeToApi: true
-                        defaultValue: 2
+                        defaultValue: 4
                         label: Memory
                         step: 0.1
                       path: spec.components.tikv.resources.limits.memory
                       uiType: number
                       validation:
-                        min: 0.5
+                        min: 4
                         required: true
                   groupType: line
                   uiType: group

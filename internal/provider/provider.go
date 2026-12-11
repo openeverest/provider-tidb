@@ -6,6 +6,7 @@ import (
 	"fmt"
 
 	corev1 "k8s.io/api/core/v1"
+	policyv1 "k8s.io/api/policy/v1"
 	rbacv1 "k8s.io/api/rbac/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/api/meta"
@@ -53,6 +54,7 @@ func New() *Provider {
 				tidbcorev1.Install,
 				tidbbrv1.Install,
 				cmapi.AddToScheme,
+				policyv1.AddToScheme,
 				// The ServiceAccount, Role and RoleBinding the BR jobs run as.
 				rbacv1.AddToScheme,
 			},
@@ -60,6 +62,9 @@ func New() *Provider {
 				controller.WatchOwned(&tidbcorev1.Cluster{}),
 				// The external SQL Services: their LoadBalancer address goes into the connection details.
 				controller.WatchOwned(&corev1.Service{}),
+				// PDBs are owned by the Cluster, like the component groups, and
+				// carry the cluster label used to find the Instance.
+				controller.WatchExternal(&policyv1.PodDisruptionBudget{}, handler.EnqueueRequestsFromMapFunc(instanceForCluster)),
 				// The component groups are owned by the Cluster (not the Instance),
 				// so map them back to the Instance by name (group name == Instance name).
 				controller.WatchExternal(&tidbcorev1.PDGroup{}, handler.EnqueueRequestsFromMapFunc(instanceForGroup)),
@@ -174,7 +179,7 @@ func (p *Provider) Cleanup(c *controller.Context) error {
 	}
 	inCluster := client.MatchingLabels{tidbcorev1.LabelKeyCluster: c.Name()}
 	for _, list := range []client.ObjectList{&tidbcorev1.PDList{}, &tidbcorev1.TiKVList{}, &tidbcorev1.TiDBList{},
-		&tidbcorev1.TiFlashList{}, &tidbcorev1.TiProxyList{}} {
+		&tidbcorev1.TiFlashList{}, &tidbcorev1.TiProxyList{}, &policyv1.PodDisruptionBudgetList{}} {
 		if err := c.List(list, inCluster); err != nil {
 			return fmt.Errorf("list %T: %w", list, err)
 		}
