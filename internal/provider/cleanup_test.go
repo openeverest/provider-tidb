@@ -4,6 +4,7 @@ import (
 	"context"
 	"testing"
 
+	policyv1 "k8s.io/api/policy/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
@@ -21,7 +22,7 @@ import (
 func cleanupContext(t *testing.T, objs ...client.Object) (*controller.Context, client.Client) {
 	t.Helper()
 	scheme := runtime.NewScheme()
-	for _, install := range []func(*runtime.Scheme) error{corev1alpha1.AddToScheme, tidbcorev1.Install, tidbbrv1.Install} {
+	for _, install := range []func(*runtime.Scheme) error{corev1alpha1.AddToScheme, tidbcorev1.Install, tidbbrv1.Install, policyv1.AddToScheme} {
 		if err := install(scheme); err != nil {
 			t.Fatal(err)
 		}
@@ -36,7 +37,9 @@ func cleanupContext(t *testing.T, objs ...client.Object) (*controller.Context, c
 func TestCleanupWaitsForTheClusterToBeTornDown(t *testing.T) {
 	tikv := &tidbcorev1.TiKV{ObjectMeta: metav1.ObjectMeta{Name: "orders-abc123", Namespace: testNamespace,
 		Labels: map[string]string{tidbcorev1.LabelKeyCluster: "orders"}}}
-	c, cl := cleanupContext(t, testCluster(), tikv)
+	pdb := &policyv1.PodDisruptionBudget{ObjectMeta: metav1.ObjectMeta{Name: "orders-tidb-pdb", Namespace: testNamespace,
+		Labels: map[string]string{tidbcorev1.LabelKeyCluster: "orders"}}}
+	c, cl := cleanupContext(t, testCluster(), tikv, pdb)
 
 	if err := New().Cleanup(c); !controller.IsWaitError(err) {
 		t.Fatalf("Cleanup = %v, want to wait for the teardown", err)
@@ -51,6 +54,12 @@ func TestCleanupWaitsForTheClusterToBeTornDown(t *testing.T) {
 	}
 
 	if err := cl.Delete(context.Background(), tikv); err != nil {
+		t.Fatal(err)
+	}
+	if err := New().Cleanup(c); !controller.IsWaitError(err) {
+		t.Fatalf("Cleanup = %v, want to wait while disruption budgets remain", err)
+	}
+	if err := cl.Delete(context.Background(), pdb); err != nil {
 		t.Fatal(err)
 	}
 	if err := New().Cleanup(c); err != nil {

@@ -86,6 +86,7 @@ is covered under [Installation](#installation).
 | Vertical scaling (CPU / memory) | ✅ | Per-component `resources` |
 | Custom configuration | ✅ | Inline TOML `config` per component |
 | Scheduling policy | ✅ | Per-component `schedulingPolicy` (node selector, affinity, tolerations, topology spread, scheduler) |
+| Pod disruption budgets | ✅ | Multi-replica components allow one voluntary pod eviction at a time; single-replica components remain drainable |
 | Version upgrades | ✅ | Change the version bundle; the operator rolls PD → TiFlash → TiKV → TiDB. TiProxy has its own version line. Downgrades are rejected |
 | Monitoring | ✅ | Metrics of PD, TiKV, TiDB, TiFlash and TiProxy sent to the `MonitoringDestination`s in `spec.monitoring.destinations` (see [Monitoring](#monitoring)) |
 | TLS | ✅ | mTLS between components and TLS for MySQL clients (preferred or required), with certificates from cert-manager, your own CA or the provider (see [Security](#security)) |
@@ -564,6 +565,10 @@ the corresponding node labels onto TiKV stores, so PD can place Region replicas 
 domains. Existing Instances keep their prior PD configuration. Hand-written Instances can choose
 the same placement through `spec.components.<name>.schedulingPolicy`, and can override PD's
 `location-labels` config.
+
+When a component has more than one replica, the provider creates a `PodDisruptionBudget` allowing
+one voluntary eviction at a time. Removing the component or scaling it to one replica removes the
+budget so node drains can still progress.
 
 `tidb-dev` has no redundancy and sets PD's `max-replicas` to `1`, so PD stops trying to place
 three copies of the data on its single TiKV node. To try TiFlash on it, add a `tiflash`

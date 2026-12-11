@@ -132,6 +132,9 @@ func SyncTiDB(c *controller.Context) error {
 	if err := syncTiProxy(c, providerSpec, owner); err != nil {
 		return err
 	}
+	if err := syncPodDisruptionBudgets(c, owner); err != nil {
+		return err
+	}
 	servicesPending, err := syncExternalServices(c)
 	if err != nil {
 		return err
