@@ -38,7 +38,7 @@ permissions:
 env:
   IMG: provider-tidb:ci
   # Branch of openeverest/openeverest to build the platform from.
-  OPENEVEREST_BRANCH: v2.0.0-alpha.1
+  OPENEVEREST_BRANCH: feat/instance-suspend # back to a release once openeverest/openeverest#3591 merges
 
 jobs:
   run:
