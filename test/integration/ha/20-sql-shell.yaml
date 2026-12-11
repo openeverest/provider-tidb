@@ -1,0 +1,24 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: sql-shell
+  labels:
+    app.kubernetes.io/name: sql-client
+spec:
+  containers:
+    - name: mysql
+      image: mysql:8.4
+      command: ["sleep", "infinity"]
+      env:
+        - name: DB_HOST
+          valueFrom:
+            secretKeyRef: {name: ha-instance-conn, key: host}
+        - name: DB_PORT
+          valueFrom:
+            secretKeyRef: {name: ha-instance-conn, key: port}
+        - name: DB_USER
+          valueFrom:
+            secretKeyRef: {name: ha-instance-conn, key: username}
+        - name: MYSQL_PWD
+          valueFrom:
+            secretKeyRef: {name: ha-instance-conn, key: password}

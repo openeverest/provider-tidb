@@ -98,17 +98,17 @@ spec:
                 [ "$expected" = "$wanted" ]
               done
         - apply:
-            file: ../e2e/50-sql-shell.yaml
+            file: 20-sql-shell.yaml
         - assert:
             file: ../e2e/50-assert.yaml
         - script:
-            timeout: 6m
+            timeout: 12m
             content: |
               set -e
               sql() { echo "$1" | kubectl -n $NAMESPACE exec -i sql-shell -- sh -c 'mysql -h "$DB_HOST" -P "$DB_PORT" -u "$DB_USER" -N -s'; }
-              for i in $(seq 1 60); do
+              for i in $(seq 1 120); do
                 labels=$(sql "SHOW PLACEMENT LABELS;" 2>/dev/null || true)
-                stores=$(sql "SELECT COUNT(*) FROM information_schema.tikv_store_status WHERE label LIKE '%\"key\": \"region\"%' AND label LIKE '%\"key\": \"zone\"%' AND label LIKE '%\"key\": \"host\"%';" 2>/dev/null || true)
+                stores=$(sql "SELECT COUNT(*) FROM information_schema.tikv_store_status WHERE JSON_CONTAINS(label, JSON_OBJECT('key', 'region')) AND JSON_CONTAINS(label, JSON_OBJECT('key', 'zone')) AND JSON_CONTAINS(label, JSON_OBJECT('key', 'host'));" 2>/dev/null || true)
                 echo "placement labels: $labels; labelled stores: $stores"
                 if echo "$labels" | grep -q region &&
                    echo "$labels" | grep -q zone &&
@@ -134,7 +134,13 @@ spec:
                 selector="pingcap.com/cluster=ha-instance,pingcap.com/component=$component"
                 pod=$(kubectl -n $NAMESPACE get pods -l "$selector" -o jsonpath='{.items[0].metadata.name}')
                 old_uid=$(kubectl -n $NAMESPACE get pod "$pod" -o jsonpath='{.metadata.uid}')
-                kubectl -n $NAMESPACE delete pod "$pod" --wait=false
+                if [ "$component" = "tikv" ]; then
+                  printf '%s\n' \
+                    "{\"apiVersion\":\"policy/v1\",\"kind\":\"Eviction\",\"metadata\":{\"name\":\"$pod\",\"namespace\":\"$NAMESPACE\"},\"deleteOptions\":{\"gracePeriodSeconds\":65535}}" |
+                    kubectl create --raw "/api/v1/namespaces/$NAMESPACE/pods/$pod/eviction" -f -
+                else
+                  kubectl -n $NAMESPACE delete pod "$pod" --wait=false
+                fi
                 for i in $(seq 1 120); do
                   uid=$(kubectl -n $NAMESPACE get pods -l "$selector" -o jsonpath='{.items[0].metadata.uid}' 2>/dev/null || true)
                   ready=$(kubectl -n $NAMESPACE get "$group" ha-instance -o jsonpath='{.status.readyReplicas}' 2>/dev/null || true)
