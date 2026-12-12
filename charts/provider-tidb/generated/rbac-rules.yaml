@@ -162,6 +162,7 @@
     - core.openeverest.io
   resources:
     - instances/status
+    - providers/status
   verbs:
     - get
     - patch
