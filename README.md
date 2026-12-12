@@ -57,6 +57,7 @@ work is delegated to the operator.
 
 | provider-tidb | OpenEverest | TiDB Operator | Kubernetes |
 |---|---|---|---|
+| `main` | `main` with openeverest/openeverest#3591 | `v2.0.1` | `1.30` – `1.36` |
 | `0.3.x` | `2.0.0-alpha.1` | `v2.0.1` | `1.32` – `1.36` |
 | `0.2.x` | `2.0.0-dev.4` and earlier previews | `v2.0.1` | `1.30` – `1.36` |
 | `0.1.x` | `2.0.0-dev.4` and earlier previews | `v2.0.1` | `1.30` – `1.36` |
@@ -93,6 +94,7 @@ is covered under [Installation](#installation).
 | Root password | ✅ | Generated, or your own from the Secret in `spec.userSecretRef`, applied when the cluster is created (see [Your own root password](#your-own-root-password)) |
 | Connection proxy | ✅ | Optional TiProxy: session balancing and connections that survive TiDB restarts and scaling (see [TiProxy](#tiproxy)) |
 | External access | ✅ | `service.serviceType` `LoadBalancer` or `NodePort` on `tidb` or `tiproxy` (see [External access](#external-access)) |
+| Stop and start | ✅ | `spec.lifecycle.runPolicy: Stopped` stops every TiDB Operator pod while keeping the volumes (see [Stop an instance](#stop-an-instance)) |
 
 Stateful components (PD, TiKV, TiFlash) additionally report:
 
@@ -378,6 +380,25 @@ therefore has the source's root password; change it with `ALTER USER` and update
 `<instance>-tidb-root` if they should differ. For backups taken by an earlier provider version the
 source Instance's current root password is used, and if that Instance is gone the Restore's message
 says the password is unknown.
+
+### Stop an instance
+
+Stop an instance's compute and keep its data with
+`spec.lifecycle.runPolicy: Stopped`; set it to `Running` to start it
+([example](examples/instance-stopped.yaml)):
+
+```bash
+kubectl patch instances.core.openeverest.io my-instance --type merge \
+  -p '{"spec":{"lifecycle":{"runPolicy":"Stopped"}}}'
+```
+
+The provider sets TiDB Operator's `suspendAction.suspendCompute` on the Cluster, so PD, TiKV,
+TiDB, TiFlash and TiProxy pods stop while their PVCs stay. It reports `Stopping`, then `Stopped`
+once the Cluster and TiProxyGroup are stopped, and `Starting` after the Instance returns to
+`Running`.
+
+While stopped, OpenEverest rejects other spec changes, scheduled backups do not run, and new
+Backups and Restores wait. Point-in-time recovery stays configured and catches up after start.
 
 ### External access
 

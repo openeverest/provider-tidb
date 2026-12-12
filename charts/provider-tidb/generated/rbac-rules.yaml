@@ -48,6 +48,14 @@
     - create
     - patch
 - apiGroups:
+    - apiextensions.k8s.io
+  resources:
+    - customresourcedefinitions
+  verbs:
+    - get
+    - list
+    - watch
+- apiGroups:
     - backup.openeverest.io
   resources:
     - backupclasses
@@ -154,6 +162,7 @@
     - core.openeverest.io
   resources:
     - instances/status
+    - providers/status
   verbs:
     - get
     - patch
