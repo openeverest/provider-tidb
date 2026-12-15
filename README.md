@@ -987,6 +987,20 @@ code generation, and the backup/restore interfaces are documented once for all p
 - **CI** — `.github/workflows/ci.yaml` runs lint, build, unit tests, generated-file
   verification, Helm lint, and each integration suite on every pull request.
 
+### Releasing
+
+A release is committed before it is tagged, because the image embeds BackupClasses that
+`make generate` stamps with the chart's `appVersion`:
+
+1. `make bump VERSION=X.Y.Z` sets `version` and `appVersion` in `Chart.yaml` and regenerates.
+   Add a row for the `X.Y.x` series to the [Compatibility](#compatibility) table if it is new.
+2. Commit the result through a pull request and merge it.
+3. Tag `vX.Y.Z` on that commit and push the tag. `build.yaml` runs
+   `go tool provider-sdk verify --release --version X.Y.Z` before building any image, and
+   `release.yaml` publishes the chart and the GitHub release once the image is pushed.
+
+A pre-release (`vX.Y.Z-rc.1`) needs its own `make bump` commit too.
+
 ## Troubleshooting
 
 ```bash
