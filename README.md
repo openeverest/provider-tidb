@@ -57,6 +57,7 @@ work is delegated to the operator.
 
 | provider-tidb | OpenEverest | TiDB Operator | Kubernetes |
 |---|---|---|---|
+| `0.4.x` | `2.0.0-alpha.2` | `v2.0.1` | `1.32` – `1.36` |
 | `0.3.x` | `2.0.0-alpha.1` | `v2.0.1` | `1.32` – `1.36` |
 | `0.2.x` | `2.0.0-dev.4` and earlier previews | `v2.0.1` | `1.30` – `1.36` |
 | `0.1.x` | `2.0.0-dev.4` and earlier previews | `v2.0.1` | `1.30` – `1.36` |

@@ -5,7 +5,7 @@ kind: BackupClass
 metadata:
   annotations:
     openeverest.io/contract-version: 2.0.0-alpha.2
-    openeverest.io/provider-version: 0.3.0
+    openeverest.io/provider-version: 0.4.0
   name: br
 spec:
   backupStorageClasses:
