@@ -1,7 +1,7 @@
 # Tiltfile for developing provider-tidb.
 #
-# Installs the latest released OpenEverest v2 core, then builds and deploys this
-# provider with live-reload. You do NOT need a local checkout of the core.
+# Installs the OpenEverest v2 core release go.mod requires, then builds and
+# deploys this provider with live-reload. You do NOT need a local checkout of the core.
 #
 # Usage:
 #   make dev-up            # create the k3d cluster and run `tilt up`
@@ -36,14 +36,19 @@ if os.path.exists(local_env_file):
 # the core from source in a separate Tilt instance.
 install_openeverest = str2bool(os.getenv('INSTALL_OPENEVEREST', 'true'))
 
-# Released OpenEverest core version to install.
+# OpenEverest core chart version to install: the release go.mod requires.
+# Keep it an exact version. Left empty, Helm installs the latest stable
+# release, v1, whose CRDs a v2 provider cannot use. A range such as
+# `>=2.0.0-0 <3.0.0` picks the wrong one: SemVer sorts pre-release labels
+# alphabetically, so 2.0.0-dev.4 ranks above 2.0.0-alpha.2. Move this
+# together with the core version in go.mod.
 #
-# Defaults to a constraint rather than "latest", because v2 currently ships
-# only as pre-releases (2.0.0-dev.N) and Helm's default resolution skips those
-# — it would install v1, whose CRDs a v2 provider cannot use. An explicit
-# constraint with a `-0` lower bound matches pre-releases, so this tracks the
-# newest v2 and keeps working once 2.0.0 is generally available.
-openeverest_version = os.getenv('OPENEVEREST_VERSION', '>=2.0.0-0 <3.0.0')
+# While go.mod requires a commit of core main whose contract has changed since
+# the last release (the chart's stamp is then a development value, such as
+# 2.0.0-alpha.2.next), no released core serves this provider: the chart
+# refuses to install on it, and the provider would stay unready. Run the core
+# from that commit instead, with INSTALL_OPENEVEREST=false (see dev/README.md).
+openeverest_version = os.getenv('OPENEVEREST_VERSION', '2.0.0-alpha.2')
 
 # Helm repository that hosts the OpenEverest core chart.
 openeverest_helm_repo = os.getenv(
