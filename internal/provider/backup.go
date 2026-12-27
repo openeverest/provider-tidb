@@ -9,20 +9,22 @@ import (
 
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 
-	backupv1alpha1 "github.com/openeverest/openeverest/v2/api/backup/v1alpha1"
-	commonv1alpha1 "github.com/openeverest/openeverest/v2/api/common/v1alpha1"
-	s3class "github.com/openeverest/openeverest/v2/backupstorageclasses/s3"
-	"github.com/openeverest/openeverest/v2/contract/referents"
-	"github.com/openeverest/openeverest/v2/provider-runtime/controller"
+	backupv1alpha1 "github.com/openeverest/openeverest/api/v2/backup/v1alpha1"
+	commonv1alpha1 "github.com/openeverest/openeverest/api/v2/common/v1alpha1"
+	"github.com/openeverest/openeverest/api/v2/contract/referents"
+	s3class "github.com/openeverest/openeverest/backupstorageclasses/v2/s3"
+	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 
 	tidbbrv1 "github.com/pingcap/tidb-operator/api/v2/br/v1alpha1"
 	tidbcorev1 "github.com/pingcap/tidb-operator/api/v2/core/v1alpha1"
 
 	"github.com/openeverest/provider-tidb/definition/backupclasses"
+	"github.com/openeverest/provider-tidb/internal/openeverestcompat"
 )
 
 // backupClassName is the BackupClass the provider ships, defined in
@@ -73,7 +75,7 @@ type brStorage struct {
 // secretName. A storage BR cannot use is an error wrapping the runtime's
 // sentinel, for RejectBackupStorage.
 func renderBRStorage(c *controller.Context, bs *backupv1alpha1.BackupStorage, prefix, secretName string) (brStorage, error) {
-	params, credentials, err := c.BackupStorageS3(bs)
+	params, credentials, err := openeverestcompat.BackupStorageS3(c, bs)
 	if err != nil {
 		return brStorage{}, err
 	}
@@ -521,9 +523,8 @@ func brBackupExecutionStatus(b *tidbbrv1.Backup) controller.BackupExecutionStatu
 			completed := b.Status.TimeCompleted
 			exec.CompletedAt = &completed
 		}
-		if b.Status.BackupSizeReadable != "" {
-			size := b.Status.BackupSizeReadable
-			exec.Size = &size
+		if b.Status.BackupSize > 0 {
+			exec.Size = resource.NewQuantity(b.Status.BackupSize, resource.BinarySI)
 		}
 	case tidbbrv1.BackupFailed, tidbbrv1.BackupInvalid, tidbbrv1.BackupCleanFailed:
 		exec.State = backupv1alpha1.BackupStateFailed

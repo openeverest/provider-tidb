@@ -10,7 +10,7 @@ import (
 	"k8s.io/apimachinery/pkg/api/resource"
 	"sigs.k8s.io/yaml"
 
-	corev1alpha1 "github.com/openeverest/openeverest/v2/api/core/v1alpha1"
+	corev1alpha1 "github.com/openeverest/openeverest/api/v2/core/v1alpha1"
 )
 
 // TestPresetsPinDefaultVersion keeps the chart's presets on the default version
@@ -52,7 +52,7 @@ func TestDefaultsAreNotDeprecated(t *testing.T) {
 	deprecated := func(typeName, version string) bool {
 		for _, v := range spec.ComponentTypes[typeName].Versions {
 			if v.Version == version {
-				return v.Deprecated
+				return v.Stage == corev1alpha1.ComponentVersionStageDeprecated
 			}
 		}
 		t.Errorf("component type %q has no version %q", typeName, version)

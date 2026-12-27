@@ -9,8 +9,8 @@ import (
 	"k8s.io/apimachinery/pkg/util/intstr"
 	"k8s.io/apimachinery/pkg/util/validation/field"
 
-	corev1alpha1 "github.com/openeverest/openeverest/v2/api/core/v1alpha1"
-	"github.com/openeverest/openeverest/v2/provider-runtime/controller"
+	corev1alpha1 "github.com/openeverest/openeverest/api/v2/core/v1alpha1"
+	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 
 	tidbcorev1 "github.com/pingcap/tidb-operator/api/v2/core/v1alpha1"
 
@@ -25,7 +25,7 @@ const (
 	connKeyNodePort     = "node_port"
 )
 
-// supportedServiceTypes are the service.serviceType values the SQL components
+// supportedServiceTypes are the service.type values the SQL components
 // accept. ExternalName does not expose pods, so it is not offered.
 var supportedServiceTypes = []corev1.ServiceType{
 	corev1.ServiceTypeClusterIP,
@@ -78,7 +78,7 @@ func externalServiceName(instance, component string) string {
 // exposed reports whether the service asks for access from outside the
 // cluster. Validate admits only LoadBalancer and NodePort besides ClusterIP.
 func exposed(svc *corev1alpha1.Service) bool {
-	return svc != nil && svc.ServiceType != "" && svc.ServiceType != corev1.ServiceTypeClusterIP
+	return svc != nil && svc.Type != "" && svc.Type != corev1.ServiceTypeClusterIP
 }
 
 // syncExternalServices creates or updates the external Service of each SQL
@@ -108,7 +108,7 @@ func syncExternalServices(c *controller.Context) (pending bool, err error) {
 			continue
 		}
 		recreate := found && want && svc.Spec.Type == corev1.ServiceTypeLoadBalancer &&
-			comp.Service.ServiceType != corev1.ServiceTypeLoadBalancer
+			comp.Service.Type != corev1.ServiceTypeLoadBalancer
 		if want && !recreate {
 			if err := c.Apply(buildExternalService(c, endpointOf(component), comp.Service)); err != nil {
 				return false, fmt.Errorf("apply %s external service: %w", component, err)
@@ -134,7 +134,7 @@ func buildExternalService(c *controller.Context, e sqlEndpoint, spec *corev1alph
 	svc := &corev1.Service{
 		ObjectMeta: meta,
 		Spec: corev1.ServiceSpec{
-			Type: spec.ServiceType,
+			Type: spec.Type,
 			// The same pods the operator's own Service selects.
 			Selector: map[string]string{
 				tidbcorev1.LabelKeyManagedBy: tidbcorev1.LabelValManagedByOperator,
@@ -150,8 +150,8 @@ func buildExternalService(c *controller.Context, e sqlEndpoint, spec *corev1alph
 			}},
 		},
 	}
-	if spec.ServiceType == corev1.ServiceTypeLoadBalancer && spec.LoadBalancerService != nil {
-		if ranges := spec.LoadBalancerService.SourceRanges.NormalizedSourceRanges(); len(ranges) > 0 {
+	if spec.Type == corev1.ServiceTypeLoadBalancer {
+		if ranges := spec.LoadBalancerSourceRanges.NormalizedSourceRanges(); len(ranges) > 0 {
 			svc.Spec.LoadBalancerSourceRanges = []string(ranges)
 		}
 	}
@@ -214,11 +214,11 @@ func validateServices(comps map[string]corev1alpha1.ComponentSpec) (field.ErrorL
 	var errs field.ErrorList
 	for _, component := range exposedComponents {
 		svc := comps[component].Service
-		if svc == nil || svc.ServiceType == "" || slices.Contains(supportedServiceTypes, svc.ServiceType) {
+		if svc == nil || svc.Type == "" || slices.Contains(supportedServiceTypes, svc.Type) {
 			continue
 		}
-		errs = append(errs, field.NotSupported(componentsPath.Key(component).Child("service", "serviceType"),
-			svc.ServiceType, supportedServiceTypes))
+		errs = append(errs, field.NotSupported(componentsPath.Key(component).Child("service", "type"),
+			svc.Type, supportedServiceTypes))
 	}
 	var warnings []string
 	if _, ok := enabledTiProxy(comps); ok && exposed(comps[common.ComponentTiDB].Service) && !exposed(comps[common.ComponentTiProxy].Service) {

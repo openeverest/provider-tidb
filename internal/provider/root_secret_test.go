@@ -8,11 +8,11 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	backupv1alpha1 "github.com/openeverest/openeverest/v2/api/backup/v1alpha1"
-	commonv1alpha1 "github.com/openeverest/openeverest/v2/api/common/v1alpha1"
-	corev1alpha1 "github.com/openeverest/openeverest/v2/api/core/v1alpha1"
-	"github.com/openeverest/openeverest/v2/pkg/common"
-	"github.com/openeverest/openeverest/v2/provider-runtime/controller"
+	backupv1alpha1 "github.com/openeverest/openeverest/api/v2/backup/v1alpha1"
+	commonv1alpha1 "github.com/openeverest/openeverest/api/v2/common/v1alpha1"
+	"github.com/openeverest/openeverest/api/v2/contract"
+	corev1alpha1 "github.com/openeverest/openeverest/api/v2/core/v1alpha1"
+	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 )
 
 func userRootSecretInstance() *corev1alpha1.Instance {
@@ -98,7 +98,7 @@ func TestValidateUserSecretRef(t *testing.T) {
 
 func TestValidateRootSecret(t *testing.T) {
 	labelled := func(s *corev1.Secret, typ corev1.SecretType) *corev1.Secret {
-		s.Labels = map[string]string{common.OpenEverestDefinitionLabel: rootSecretDefinition}
+		s.Labels = map[string]string{contract.DefinitionLabel: rootSecretDefinition}
 		s.Type = typ
 		return s
 	}

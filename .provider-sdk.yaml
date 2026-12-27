@@ -1,0 +1,5 @@
+# provider-sdk records here the OpenEverest version this project was last
+# migrated to and the migrations applied to it. provider-sdk migrate reads it.
+version: v2.0.0-20261227225651-83795954902d
+migrations:
+  - openeverest-modules

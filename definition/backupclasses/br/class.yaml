@@ -30,7 +30,7 @@ backupStorageClasses:
 providerManaged:
   # Point-in-time recovery runs a BR log backup (backupMode: log) to the storage
   # that enables it, and restores with restoreMode: pitr.
-  supportsPITR: true
+  pitr: Supported
   limits:
     # TiDB runs one log backup per cluster.
     maxPITREnabledStorages: 1

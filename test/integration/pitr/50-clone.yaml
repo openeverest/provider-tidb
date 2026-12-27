@@ -36,5 +36,5 @@ spec:
       source:
         instanceRef: {name: test-instance}
         storageRef: {name: s3-store}
-      recoveryTarget: date
+      recoveryTarget: Date
       date: "POINT"

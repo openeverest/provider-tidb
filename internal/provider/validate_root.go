@@ -6,10 +6,10 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/util/validation/field"
 
-	corev1alpha1 "github.com/openeverest/openeverest/v2/api/core/v1alpha1"
-	"github.com/openeverest/openeverest/v2/contract/definitions"
-	"github.com/openeverest/openeverest/v2/pkg/common"
-	"github.com/openeverest/openeverest/v2/provider-runtime/controller"
+	"github.com/openeverest/openeverest/api/v2/contract"
+	"github.com/openeverest/openeverest/api/v2/contract/definitions"
+	corev1alpha1 "github.com/openeverest/openeverest/api/v2/core/v1alpha1"
+	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 )
 
 // rootSecretDefinition is the provider's secret type for spec.userSecretRef.
@@ -54,7 +54,7 @@ func validateRootSecret(c *controller.Context) error {
 		return fmt.Errorf("secret %q: %w", ref.Name, err)
 	}
 	// A Secret created for the root definition, as the UI does, also fits its schema.
-	if secret.Labels[common.OpenEverestDefinitionLabel] != rootSecretDefinition {
+	if secret.Labels[contract.DefinitionLabel] != rootSecretDefinition {
 		return nil
 	}
 	spec, err := c.ProviderSpec()

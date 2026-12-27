@@ -10,11 +10,11 @@ spec:
           version: v8.5.8
         - image: pingcap/pd:v7.5.8
           version: v7.5.8
-        - deprecated: true
-          image: pingcap/pd:v8.5.2
+        - image: pingcap/pd:v8.5.2
+          stage: Deprecated
           version: v8.5.2
-        - deprecated: true
-          image: pingcap/pd:v7.5.5
+        - image: pingcap/pd:v7.5.5
+          stage: Deprecated
           version: v7.5.5
     tidb:
       defaultVersion: v8.5.8
@@ -24,11 +24,11 @@ spec:
           version: v8.5.8
         - image: pingcap/tidb:v7.5.8
           version: v7.5.8
-        - deprecated: true
-          image: pingcap/tidb:v8.5.2
+        - image: pingcap/tidb:v8.5.2
+          stage: Deprecated
           version: v8.5.2
-        - deprecated: true
-          image: pingcap/tidb:v7.5.5
+        - image: pingcap/tidb:v7.5.5
+          stage: Deprecated
           version: v7.5.5
     tiflash:
       defaultVersion: v8.5.8
@@ -38,11 +38,11 @@ spec:
           version: v8.5.8
         - image: pingcap/tiflash:v7.5.8
           version: v7.5.8
-        - deprecated: true
-          image: pingcap/tiflash:v8.5.2
+        - image: pingcap/tiflash:v8.5.2
+          stage: Deprecated
           version: v8.5.2
-        - deprecated: true
-          image: pingcap/tiflash:v7.5.5
+        - image: pingcap/tiflash:v7.5.5
+          stage: Deprecated
           version: v7.5.5
     tikv:
       defaultVersion: v8.5.8
@@ -52,11 +52,11 @@ spec:
           version: v8.5.8
         - image: pingcap/tikv:v7.5.8
           version: v7.5.8
-        - deprecated: true
-          image: pingcap/tikv:v8.5.2
+        - image: pingcap/tikv:v8.5.2
+          stage: Deprecated
           version: v8.5.2
-        - deprecated: true
-          image: pingcap/tikv:v7.5.5
+        - image: pingcap/tikv:v7.5.5
+          stage: Deprecated
           version: v7.5.5
     tiproxy:
       defaultVersion: v1.3.3
@@ -526,7 +526,7 @@ spec:
                         value: LoadBalancer
                       - label: NodePort
                         value: NodePort
-                  path: spec.components.tidb.service.serviceType
+                  path: spec.components.tidb.service.type
                   uiType: select
                 replicas:
                   fieldParams:
@@ -733,7 +733,7 @@ spec:
                         value: LoadBalancer
                       - label: NodePort
                         value: NodePort
-                  path: spec.components.tiproxy.service.serviceType
+                  path: spec.components.tiproxy.service.type
                   uiType: select
                 replicas:
                   fieldParams:

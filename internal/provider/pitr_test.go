@@ -12,10 +12,10 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	backupv1alpha1 "github.com/openeverest/openeverest/v2/api/backup/v1alpha1"
-	commonv1alpha1 "github.com/openeverest/openeverest/v2/api/common/v1alpha1"
-	corev1alpha1 "github.com/openeverest/openeverest/v2/api/core/v1alpha1"
-	"github.com/openeverest/openeverest/v2/provider-runtime/controller"
+	backupv1alpha1 "github.com/openeverest/openeverest/api/v2/backup/v1alpha1"
+	commonv1alpha1 "github.com/openeverest/openeverest/api/v2/common/v1alpha1"
+	corev1alpha1 "github.com/openeverest/openeverest/api/v2/core/v1alpha1"
+	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 
 	tidbbrv1 "github.com/pingcap/tidb-operator/api/v2/br/v1alpha1"
 	tidbcorev1 "github.com/pingcap/tidb-operator/api/v2/core/v1alpha1"
@@ -621,7 +621,7 @@ func TestPointInTimeRestoreAdoptsTheBaseBackupRootPassword(t *testing.T) {
 	br.Status.Phase = tidbbrv1.RestoreComplete
 	br.Status.TimeCompleted = metav1.NewTime(pitrNow)
 	c, cl := pitrContext(t, "clone", pitrBackupSpec(""), cloneCluster(), restore, br,
-		rootSecret(backupRootSecretName("first"), "at-first"), rootSecret(rootSecretName("clone"), "clone-own"))
+		rootSecret(backupRootSecretName("first"), "at-first"), ownRootSecret("clone", "clone-own"))
 
 	exec, err := New().SyncRestore(c, restore)
 	if err != nil {

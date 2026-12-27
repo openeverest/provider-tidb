@@ -7,4 +7,4 @@ spec:
   components:
     tidb:
       service:
-        serviceType: ClusterIP
+        type: ClusterIP

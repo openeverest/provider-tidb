@@ -7,5 +7,5 @@ spec:
   components:
     tidb:
       service:
-        serviceType: NodePort
-        loadBalancerService: null
+        type: NodePort
+        loadBalancerSourceRanges: null

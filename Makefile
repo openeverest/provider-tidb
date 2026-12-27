@@ -9,7 +9,7 @@ CONTAINER_TOOL ?= docker
 # Ref of openeverest/openeverest to install the OpenEverest CRDs from: the
 # commit go.mod pins (its tag, or the commit of a pseudo-version). Move them
 # together.
-OPENEVEREST_BRANCH ?= v2.0.0-alpha.2
+OPENEVEREST_BRANCH ?= 83795954902d9d21024809732315de4f9485de48
 
 # TiDB Operator (v2) version whose CRDs and image the provider targets.
 OPERATOR_VERSION ?= v2.0.1

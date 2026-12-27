@@ -9,10 +9,12 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
+	"k8s.io/utils/ptr"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	backupv1alpha1 "github.com/openeverest/openeverest/v2/api/backup/v1alpha1"
-	commonv1alpha1 "github.com/openeverest/openeverest/v2/api/common/v1alpha1"
+	backupv1alpha1 "github.com/openeverest/openeverest/api/v2/backup/v1alpha1"
+	commonv1alpha1 "github.com/openeverest/openeverest/api/v2/common/v1alpha1"
+	corev1alpha1 "github.com/openeverest/openeverest/api/v2/core/v1alpha1"
 
 	tidbbrv1 "github.com/pingcap/tidb-operator/api/v2/br/v1alpha1"
 )
@@ -22,6 +24,21 @@ func rootSecret(name, password string) *corev1.Secret {
 		ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: testNamespace},
 		Data:       map[string][]byte{rootPasswordKey: []byte(password)},
 	}
+}
+
+// ownRootSecret is the root password Secret an earlier Sync applied for
+// instance, which therefore controls it: Apply only updates objects the
+// Instance controls.
+func ownRootSecret(instance, password string) *corev1.Secret {
+	s := rootSecret(rootSecretName(instance), password)
+	s.OwnerReferences = []metav1.OwnerReference{{
+		APIVersion: corev1alpha1.GroupVersion.String(),
+		Kind:       "Instance",
+		Name:       instance,
+		UID:        types.UID("uid-" + instance),
+		Controller: ptr.To(true),
+	}}
+	return s
 }
 
 func secretPassword(t *testing.T, cl client.Client, name string) (string, map[string]string) {
@@ -61,13 +78,13 @@ func succeededBackup(name, origin string) *backupv1alpha1.Backup {
 
 func TestSyncBackupRecordsRootPasswordOnce(t *testing.T) {
 	backup := testBackup("")
-	c, cl := brContext(t, backup, rootSecret(rootSecretName("orders"), "at-backup"))
+	c, cl := brContext(t, backup, ownRootSecret("orders", "at-backup"))
 
 	if _, err := New().SyncBackup(c, backup); err != nil {
 		t.Fatalf("SyncBackup: %v", err)
 	}
 	// A password change after the backup started must not leak into its record.
-	if err := cl.Update(context.Background(), rootSecret(rootSecretName("orders"), "changed-later")); err != nil {
+	if err := cl.Update(context.Background(), ownRootSecret("orders", "changed-later")); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := New().SyncBackup(c, backup); err != nil {
@@ -90,7 +107,7 @@ func TestSyncRestoreAdoptsTheBackupRootPassword(t *testing.T) {
 	completed := time.Date(2026, 10, 26, 12, 0, 0, 0, time.UTC)
 	restore, br := restoreFrom("clone", "nightly", completed)
 	c, cl := brContext(t, succeededBackup("nightly", "source"), restore, br,
-		rootSecret(rootSecretName("orders"), "generated-for-target"),
+		ownRootSecret("orders", "generated-for-target"),
 		rootSecret(backupRootSecretName("nightly"), "from-source"))
 
 	exec, err := New().SyncRestore(c, restore)
@@ -118,7 +135,7 @@ func TestOlderRestoreDoesNotOverrideNewerRootPassword(t *testing.T) {
 	newer, newerBR := restoreFrom("newer", "tuesday", t1.Add(time.Hour))
 	c, cl := brContext(t, succeededBackup("monday", "source"), succeededBackup("tuesday", "source"),
 		older, olderBR, newer, newerBR,
-		rootSecret(rootSecretName("orders"), "generated"),
+		ownRootSecret("orders", "generated"),
 		rootSecret(backupRootSecretName("monday"), "monday-pw"),
 		rootSecret(backupRootSecretName("tuesday"), "tuesday-pw"))
 
@@ -135,8 +152,8 @@ func TestOlderRestoreDoesNotOverrideNewerRootPassword(t *testing.T) {
 func TestRestoreFallsBackToTheSourceInstancePassword(t *testing.T) {
 	restore, br := restoreFrom("clone", "legacy", time.Now())
 	c, cl := brContext(t, succeededBackup("legacy", "source"), restore, br,
-		rootSecret(rootSecretName("orders"), "generated"),
-		rootSecret(rootSecretName("source"), "source-current"))
+		ownRootSecret("orders", "generated"),
+		ownRootSecret("source", "source-current"))
 
 	if _, err := New().SyncRestore(c, restore); err != nil {
 		t.Fatalf("SyncRestore: %v", err)
@@ -149,7 +166,7 @@ func TestRestoreFallsBackToTheSourceInstancePassword(t *testing.T) {
 func TestRestoreWithUnknownRootPasswordSaysSo(t *testing.T) {
 	restore, br := restoreFrom("clone", "orphan", time.Now())
 	c, cl := brContext(t, succeededBackup("orphan", "deleted-instance"), restore, br,
-		rootSecret(rootSecretName("orders"), "generated"))
+		ownRootSecret("orders", "generated"))
 
 	exec, err := New().SyncRestore(c, restore)
 	if err != nil {
