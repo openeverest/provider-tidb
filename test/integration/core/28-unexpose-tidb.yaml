@@ -1,5 +1,5 @@
 # Back to in-cluster access only.
-apiVersion: core.openeverest.io/v1alpha1
+apiVersion: core.openeverest.io/v1
 kind: Instance
 metadata:
   name: test-instance
@@ -7,4 +7,4 @@ spec:
   components:
     tidb:
       service:
-        serviceType: ClusterIP
+        type: ClusterIP

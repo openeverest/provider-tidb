@@ -1,4 +1,4 @@
-apiVersion: backup.openeverest.io/v1alpha1
+apiVersion: backup.openeverest.io/v1
 kind: Backup
 metadata:
   name: pitr-base

@@ -14,10 +14,10 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 
-	backupv1alpha1 "github.com/openeverest/openeverest/v2/api/backup/v1alpha1"
-	commonv1alpha1 "github.com/openeverest/openeverest/v2/api/common/v1alpha1"
-	corev1alpha1 "github.com/openeverest/openeverest/v2/api/core/v1alpha1"
-	"github.com/openeverest/openeverest/v2/provider-runtime/controller"
+	backupv1 "github.com/openeverest/openeverest/api/v2/backup/v1"
+	commonv1 "github.com/openeverest/openeverest/api/v2/common/v1"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
+	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 
 	tidbbrv1 "github.com/pingcap/tidb-operator/api/v2/br/v1alpha1"
 
@@ -31,7 +31,7 @@ func brContext(t *testing.T, objs ...client.Object) (*controller.Context, client
 	// in the cluster.
 	scheme := runtime.NewScheme()
 	for _, install := range append([]func(*runtime.Scheme) error{
-		corev1alpha1.AddToScheme, backupv1alpha1.AddToScheme, corev1.AddToScheme,
+		oecorev1.AddToScheme, backupv1.AddToScheme, corev1.AddToScheme,
 	}, New().SchemeFuncs...) {
 		if err := install(scheme); err != nil {
 			t.Fatal(err)
@@ -53,23 +53,23 @@ func brContext(t *testing.T, objs ...client.Object) (*controller.Context, client
 
 // testBackupStorage is an s3 BackupStorage core has accepted, with the
 // given parameters, keeping its credentials in the Secret s3-creds.
-func testBackupStorage(name, parameters string) *backupv1alpha1.BackupStorage {
-	bs := &backupv1alpha1.BackupStorage{
+func testBackupStorage(name, parameters string) *backupv1.BackupStorage {
+	bs := &backupv1.BackupStorage{
 		ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: testNamespace},
-		Spec: backupv1alpha1.BackupStorageSpec{
-			BackupStorageClassRef: commonv1alpha1.ObjectRef{Name: "s3"},
-			Location: backupv1alpha1.BackupStorageLocation{
-				ObjectStore: &backupv1alpha1.ObjectStoreLocation{Bucket: "bucket"},
+		Spec: backupv1.BackupStorageSpec{
+			BackupStorageClassRef: commonv1.ObjectRef{Name: "s3"},
+			Location: backupv1.BackupStorageLocation{
+				ObjectStore: &backupv1.ObjectStoreLocation{Bucket: "bucket"},
 			},
 			Parameters: &runtime.RawExtension{Raw: []byte(parameters)},
-			Authentication: commonv1alpha1.Authentication{
+			Authentication: commonv1.Authentication{
 				Mode:                 "AccessKey",
-				CredentialsSecretRef: &commonv1alpha1.SecretRef{Name: "s3-creds"},
+				CredentialsSecretRef: &commonv1.SecretRef{Name: "s3-creds"},
 			},
 		},
 	}
 	meta.SetStatusCondition(&bs.Status.Conditions, metav1.Condition{
-		Type: backupv1alpha1.BackupStorageConditionAccepted, Status: metav1.ConditionTrue, Reason: "Accepted",
+		Type: backupv1.BackupStorageConditionAccepted, Status: metav1.ConditionTrue, Reason: "Accepted",
 	})
 	return bs
 }
@@ -78,13 +78,13 @@ func testBackupStorage(name, parameters string) *backupv1alpha1.BackupStorage {
 // to the storage s3.
 const testBackupPath = "backups/" + testNamespace + "/orders/uid-orders/s3"
 
-func testBackup(state backupv1alpha1.BackupState) *backupv1alpha1.Backup {
-	backup := &backupv1alpha1.Backup{
+func testBackup(state backupv1.BackupState) *backupv1.Backup {
+	backup := &backupv1.Backup{
 		ObjectMeta: metav1.ObjectMeta{Name: "nightly", Namespace: testNamespace, UID: "backup-uid"},
-		Spec: backupv1alpha1.BackupSpec{
-			Origin:     backupv1alpha1.BackupOrigin{Type: "Instance", InstanceRef: &commonv1alpha1.ObjectRef{Name: "orders"}},
-			ClassRef:   commonv1alpha1.ObjectRef{Name: "br"},
-			StorageRef: commonv1alpha1.ObjectRef{Name: "s3"},
+		Spec: backupv1.BackupSpec{
+			Origin:     backupv1.BackupOrigin{Type: "Instance", InstanceRef: &commonv1.ObjectRef{Name: "orders"}},
+			ClassRef:   commonv1.ObjectRef{Name: "br"},
+			StorageRef: commonv1.ObjectRef{Name: "s3"},
 		},
 	}
 	backup.Status.State = state
@@ -150,17 +150,17 @@ func TestSyncBackupRunsBRAsProviderAccount(t *testing.T) {
 }
 
 func TestSyncRestoreRunsBRAsProviderAccount(t *testing.T) {
-	restore := &backupv1alpha1.Restore{
+	restore := &backupv1.Restore{
 		ObjectMeta: metav1.ObjectMeta{Name: "rollback", Namespace: testNamespace, UID: "restore-uid"},
-		Spec: backupv1alpha1.RestoreSpec{
-			InstanceRef: commonv1alpha1.ObjectRef{Name: "orders"},
-			DataSource: backupv1alpha1.DataSource{
-				Type:   backupv1alpha1.DataSourceTypeBackup,
-				Backup: &backupv1alpha1.DataSourceBackup{BackupRef: commonv1alpha1.ObjectRef{Name: "nightly"}},
+		Spec: backupv1.RestoreSpec{
+			InstanceRef: commonv1.ObjectRef{Name: "orders"},
+			DataSource: backupv1.DataSource{
+				Type:   backupv1.DataSourceTypeBackup,
+				Backup: &backupv1.DataSourceBackup{BackupRef: commonv1.ObjectRef{Name: "nightly"}},
 			},
 		},
 	}
-	c, cl := brContext(t, testBackup(backupv1alpha1.BackupStateSucceeded), restore)
+	c, cl := brContext(t, testBackup(backupv1.BackupStateSucceeded), restore)
 
 	if _, err := New().SyncRestore(c, restore); err != nil {
 		t.Fatalf("SyncRestore: %v", err)

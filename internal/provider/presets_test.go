@@ -10,7 +10,7 @@ import (
 	"k8s.io/apimachinery/pkg/api/resource"
 	"sigs.k8s.io/yaml"
 
-	corev1alpha1 "github.com/openeverest/openeverest/v2/api/core/v1alpha1"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
 )
 
 // TestPresetsPinDefaultVersion keeps the chart's presets on the default version
@@ -18,13 +18,13 @@ import (
 // fills in only when it pins one.
 func TestPresetsPinDefaultVersion(t *testing.T) {
 	var generated struct {
-		Spec corev1alpha1.ProviderSpec `json:"spec"`
+		Spec oecorev1.ProviderSpec `json:"spec"`
 	}
 	readYAML(t, "../../charts/provider-tidb/generated/provider-spec.yaml", &generated)
 	var values struct {
 		Presets []struct {
-			Name string                                 `json:"name"`
-			Spec corev1alpha1.ClusterInstancePresetSpec `json:"spec"`
+			Name string                             `json:"name"`
+			Spec oecorev1.ClusterInstancePresetSpec `json:"spec"`
 		} `json:"presets"`
 	}
 	readYAML(t, "../../charts/provider-tidb/values.yaml", &values)
@@ -44,7 +44,7 @@ func TestPresetsPinDefaultVersion(t *testing.T) {
 // deprecated entries exist only for instances already running them.
 func TestDefaultsAreNotDeprecated(t *testing.T) {
 	var generated struct {
-		Spec corev1alpha1.ProviderSpec `json:"spec"`
+		Spec oecorev1.ProviderSpec `json:"spec"`
 	}
 	readYAML(t, "../../charts/provider-tidb/generated/provider-spec.yaml", &generated)
 	spec := generated.Spec
@@ -52,7 +52,7 @@ func TestDefaultsAreNotDeprecated(t *testing.T) {
 	deprecated := func(typeName, version string) bool {
 		for _, v := range spec.ComponentTypes[typeName].Versions {
 			if v.Version == version {
-				return v.Deprecated
+				return v.Stage == oecorev1.ComponentVersionStageDeprecated
 			}
 		}
 		t.Errorf("component type %q has no version %q", typeName, version)
@@ -83,8 +83,8 @@ func TestDefaultsAreNotDeprecated(t *testing.T) {
 func TestHAPresetsSpreadReplicatedComponents(t *testing.T) {
 	var values struct {
 		Presets []struct {
-			Name string                                 `json:"name"`
-			Spec corev1alpha1.ClusterInstancePresetSpec `json:"spec"`
+			Name string                             `json:"name"`
+			Spec oecorev1.ClusterInstancePresetSpec `json:"spec"`
 		} `json:"presets"`
 	}
 	readYAML(t, "../../charts/provider-tidb/values.yaml", &values)

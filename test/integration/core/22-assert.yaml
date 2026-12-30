@@ -1,7 +1,7 @@
 # The scale-in is checked against the live TiKVGroup, so admission only warns
 # and the reconciler blocks it: the group keeps its three nodes instead of
 # starting a removal PD would refuse.
-apiVersion: core.openeverest.io/v1alpha1
+apiVersion: core.openeverest.io/v1
 kind: Instance
 metadata:
   name: test-instance

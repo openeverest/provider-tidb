@@ -14,9 +14,9 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 	"sigs.k8s.io/controller-runtime/pkg/client/interceptor"
 
-	commonv1alpha1 "github.com/openeverest/openeverest/v2/api/common/v1alpha1"
-	corev1alpha1 "github.com/openeverest/openeverest/v2/api/core/v1alpha1"
-	"github.com/openeverest/openeverest/v2/provider-runtime/controller"
+	commonv1 "github.com/openeverest/openeverest/api/v2/common/v1"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
+	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 
 	tidbcorev1 "github.com/pingcap/tidb-operator/api/v2/core/v1alpha1"
 
@@ -64,12 +64,12 @@ func TestPodOverlayScheduling(t *testing.T) {
 	in := testInstance(testVersion)
 	c := controller.NewContext(context.Background(), fake.NewClientBuilder().Build(), in, common.ProviderName)
 
-	if got := podOverlay(c, common.ComponentTiKV, &commonv1alpha1.SchedulingPolicy{}); got.Pod.Spec != nil {
+	if got := podOverlay(c, common.ComponentTiKV, &commonv1.SchedulingPolicy{}); got.Pod.Spec != nil {
 		t.Errorf("empty policy: pod spec = %+v, want none so pods are not rolled", got.Pod.Spec)
 	}
 
 	ownSelector := &metav1.LabelSelector{MatchLabels: map[string]string{"app": "other"}}
-	policy := &commonv1alpha1.SchedulingPolicy{
+	policy := &commonv1.SchedulingPolicy{
 		NodeSelector: map[string]string{"disk": "ssd"},
 		TopologySpreadConstraints: &[]corev1.TopologySpreadConstraint{
 			{TopologyKey: corev1.LabelTopologyZone, MaxSkew: 1},
@@ -136,7 +136,7 @@ func TestDataVolume(t *testing.T) {
 	// User-supplied size and class win.
 	sc := "fast"
 	size := resource.MustParse("50Gi")
-	v = dataVolume(&corev1alpha1.Storage{Size: size, StorageClass: &sc}, tidbcorev1.VolumeMountTypeTiKVData)
+	v = dataVolume(&oecorev1.Storage{Size: size, StorageClass: &sc}, tidbcorev1.VolumeMountTypeTiKVData)
 	if v.Storage.String() != "50Gi" {
 		t.Errorf("Storage = %v, want 50Gi", v.Storage)
 	}

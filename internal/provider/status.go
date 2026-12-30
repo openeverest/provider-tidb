@@ -11,8 +11,8 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	corev1alpha1 "github.com/openeverest/openeverest/v2/api/core/v1alpha1"
-	"github.com/openeverest/openeverest/v2/provider-runtime/controller"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
+	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 
 	tidbcorev1 "github.com/pingcap/tidb-operator/api/v2/core/v1alpha1"
 
@@ -222,7 +222,7 @@ func evaluateStatus(groups []groupRollout, tiproxy bool) controller.Status {
 		}
 	}
 	if len(upgrading) > 0 {
-		status = status.WithOperation(corev1alpha1.ConditionUpgrading, reasonRollingOutVersion,
+		status = status.WithOperation(oecorev1.ConditionUpgrading, reasonRollingOutVersion,
 			"Rolling out "+strings.Join(upgrading, ", "))
 	}
 	if len(pending) == 0 {

@@ -14,8 +14,8 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 
-	corev1alpha1 "github.com/openeverest/openeverest/v2/api/core/v1alpha1"
-	"github.com/openeverest/openeverest/v2/provider-runtime/controller"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
+	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 
 	tidbcorev1 "github.com/pingcap/tidb-operator/api/v2/core/v1alpha1"
 
@@ -33,7 +33,7 @@ func issuerTLS(name string, kind definition.IssuerKind, group string) *definitio
 // cert-manager would.
 func certManagerContext(t *testing.T, tls *definition.TLSParameters, withCRDs bool, objs ...client.Object) (*controller.Context, client.Client) {
 	t.Helper()
-	installs := []func(*runtime.Scheme) error{corev1alpha1.AddToScheme, tidbcorev1.Install, corev1.AddToScheme}
+	installs := []func(*runtime.Scheme) error{oecorev1.AddToScheme, tidbcorev1.Install, corev1.AddToScheme}
 	scheme := runtime.NewScheme()
 	mapperScheme := runtime.NewScheme()
 	for _, install := range append(installs, cmapi.AddToScheme) {

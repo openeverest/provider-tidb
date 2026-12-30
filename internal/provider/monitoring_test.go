@@ -10,9 +10,9 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/interceptor"
 
-	commonv1alpha1 "github.com/openeverest/openeverest/v2/api/common/v1alpha1"
-	corev1alpha1 "github.com/openeverest/openeverest/v2/api/core/v1alpha1"
-	"github.com/openeverest/openeverest/v2/provider-runtime/controller"
+	commonv1 "github.com/openeverest/openeverest/api/v2/common/v1"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
+	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 
 	tidbcorev1 "github.com/pingcap/tidb-operator/api/v2/core/v1alpha1"
 
@@ -24,7 +24,7 @@ import (
 // what MonitoringSources publishes: every component type serves its metrics
 // natively under the kind published here.
 func TestMonitoringContract(t *testing.T) {
-	var contract corev1alpha1.ProviderMonitoring
+	var contract oecorev1.ProviderMonitoring
 	readYAML(t, "../../definition/monitoring.yaml", &contract)
 	var definition struct {
 		Components map[string]struct {
@@ -43,9 +43,9 @@ func TestMonitoringContract(t *testing.T) {
 	for _, cm := range componentMetrics {
 		published[definition.Components[cm.component].Type] = cm.kind
 	}
-	want := map[string]corev1alpha1.MonitoringComponentType{}
+	want := map[string]oecorev1.MonitoringComponentType{}
 	for typ, kind := range published {
-		want[typ] = corev1alpha1.MonitoringComponentType{Metrics: corev1alpha1.MetricsSourceNative}
+		want[typ] = oecorev1.MonitoringComponentType{Metrics: oecorev1.MetricsSourceNative}
 		if got := definition.ComponentTypes[typ].Kind; got != kind {
 			t.Errorf("component type %s has kind %q in provider.yaml, want %q", typ, got, kind)
 		}
@@ -96,8 +96,8 @@ func mtlsCluster() *tidbcorev1.Cluster {
 	return cluster
 }
 
-func plainEndpoint(component, kind, port, path string) corev1alpha1.MetricsEndpoint {
-	return corev1alpha1.MetricsEndpoint{
+func plainEndpoint(component, kind, port, path string) oecorev1.MetricsEndpoint {
+	return oecorev1.MetricsEndpoint{
 		Component: component,
 		Kind:      kind,
 		PodSelector: map[string]string{
@@ -110,15 +110,15 @@ func plainEndpoint(component, kind, port, path string) corev1alpha1.MetricsEndpo
 	}
 }
 
-func mtlsEndpoint(component, kind, port, path string) corev1alpha1.MetricsEndpoint {
+func mtlsEndpoint(component, kind, port, path string) oecorev1.MetricsEndpoint {
 	ep := plainEndpoint(component, kind, port, path)
 	ep.Scheme = "https"
-	ep.TLS = &corev1alpha1.MetricsEndpointTLS{
-		TLSConfig: commonv1alpha1.TLSConfig{CA: &commonv1alpha1.CABundleSource{
-			SecretKeyRef: &commonv1alpha1.SecretKeyRef{Name: "orders-cluster-client-secret", Key: "ca.crt"},
+	ep.TLS = &oecorev1.MetricsEndpointTLS{
+		TLSConfig: commonv1.TLSConfig{CA: &commonv1.CABundleSource{
+			SecretKeyRef: &commonv1.SecretKeyRef{Name: "orders-cluster-client-secret", Key: "ca.crt"},
 		}},
 		ServerName:                 "orders-" + component,
-		ClientCertificateSecretRef: &commonv1alpha1.SecretRef{Name: "orders-cluster-client-secret"},
+		ClientCertificateSecretRef: &commonv1.SecretRef{Name: "orders-cluster-client-secret"},
 	}
 	return ep
 }
@@ -128,7 +128,7 @@ func TestMonitoringSources(t *testing.T) {
 	tests := []struct {
 		name string
 		objs []client.Object
-		want []corev1alpha1.MetricsEndpoint
+		want []oecorev1.MetricsEndpoint
 	}{
 		{name: "no cluster yet"},
 		{
@@ -139,7 +139,7 @@ func TestMonitoringSources(t *testing.T) {
 			name: "plaintext, ready core components only",
 			objs: append(append(componentGroups(1, common.ComponentPD, common.ComponentTiKV, common.ComponentTiDB),
 				componentGroups(0, common.ComponentTiFlash)...), testCluster()),
-			want: []corev1alpha1.MetricsEndpoint{
+			want: []oecorev1.MetricsEndpoint{
 				plainEndpoint("pd", "tidb.pd", "client", "/metrics"),
 				plainEndpoint("tikv", "tikv", "status", "/metrics"),
 				plainEndpoint("tidb", "tidb", "status", "/metrics"),
@@ -148,7 +148,7 @@ func TestMonitoringSources(t *testing.T) {
 		{
 			name: "mutual TLS, every component",
 			objs: append(componentGroups(2, all...), mtlsCluster()),
-			want: []corev1alpha1.MetricsEndpoint{
+			want: []oecorev1.MetricsEndpoint{
 				mtlsEndpoint("pd", "tidb.pd", "client", "/metrics"),
 				mtlsEndpoint("tikv", "tikv", "status", "/metrics"),
 				mtlsEndpoint("tidb", "tidb", "status", "/metrics"),

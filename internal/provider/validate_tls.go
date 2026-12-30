@@ -9,7 +9,7 @@ import (
 	"k8s.io/apimachinery/pkg/util/validation"
 	"k8s.io/apimachinery/pkg/util/validation/field"
 
-	corev1alpha1 "github.com/openeverest/openeverest/v2/api/core/v1alpha1"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
 
 	cmapi "github.com/cert-manager/cert-manager/pkg/apis/certmanager/v1"
 
@@ -23,7 +23,7 @@ var (
 
 // validateTLSParameters checks spec.parameters.tls alone and, on an update,
 // against the old Instance.
-func validateTLSParameters(instance, old *corev1alpha1.Instance) field.ErrorList {
+func validateTLSParameters(instance, old *oecorev1.Instance) field.ErrorList {
 	if hasLegacyTLS(instance) {
 		return field.ErrorList{field.Invalid(legacyTLSPath, field.OmitValueType{},
 			"TLS moved to spec.parameters.tls: tls {cluster: true, client: true} is now mode: preferTLS and "+
@@ -70,7 +70,7 @@ func validateTLSParameters(instance, old *corev1alpha1.Instance) field.ErrorList
 
 // hasLegacyTLS reports whether the Instance still has TLS in the topology
 // parameters, where provider versions up to 0.3 read it.
-func hasLegacyTLS(instance *corev1alpha1.Instance) bool {
+func hasLegacyTLS(instance *oecorev1.Instance) bool {
 	raw := instance.GetTopologyParameters()
 	if raw == nil || len(raw.Raw) == 0 {
 		return false

@@ -27,8 +27,8 @@ import (
 
 	"k8s.io/apimachinery/pkg/util/yaml"
 
-	backupv1alpha1 "github.com/openeverest/openeverest/v2/api/backup/v1alpha1"
-	"github.com/openeverest/openeverest/v2/provider-runtime/controller"
+	backupv1 "github.com/openeverest/openeverest/api/v2/backup/v1"
+	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 )
 
 //go:embed zz_generated.backupclasses.yaml
@@ -37,11 +37,11 @@ var manifests []byte
 // Shipped returns the BackupClasses the provider ships. Register them with
 // BaseProvider.SetShippedBackupClasses: they are the classes the provider
 // claims.
-func Shipped() []backupv1alpha1.BackupClass {
+func Shipped() []backupv1.BackupClass {
 	dec := yaml.NewYAMLOrJSONDecoder(bytes.NewReader(manifests), 4096)
-	var classes []backupv1alpha1.BackupClass
+	var classes []backupv1.BackupClass
 	for {
-		var c backupv1alpha1.BackupClass
+		var c backupv1.BackupClass
 		if err := dec.Decode(&c); err != nil {
 			if errors.Is(err, io.EOF) {
 				return classes
@@ -67,8 +67,8 @@ func TLSSupport(class, storageClass string) controller.TLSSupport {
 			return controller.TLSSupport{}
 		}
 		return controller.TLSSupport{
-			CustomCA:   entry.TLS.CustomCA == backupv1alpha1.TLSOptionSupported,
-			SkipVerify: entry.TLS.InsecureSkipVerify == backupv1alpha1.TLSOptionSupported,
+			CustomCA:   entry.TLS.CustomCA == backupv1.TLSOptionSupported,
+			SkipVerify: entry.TLS.InsecureSkipVerify == backupv1.TLSOptionSupported,
 		}
 	}
 	return controller.TLSSupport{}

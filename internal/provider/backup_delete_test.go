@@ -9,7 +9,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 
-	backupv1alpha1 "github.com/openeverest/openeverest/v2/api/backup/v1alpha1"
+	backupv1 "github.com/openeverest/openeverest/api/v2/backup/v1"
 
 	tidbbrv1 "github.com/pingcap/tidb-operator/api/v2/br/v1alpha1"
 )
@@ -29,8 +29,8 @@ func completedBRBackup(cleanPolicy tidbbrv1.CleanPolicyType) *tidbbrv1.Backup {
 	return br
 }
 
-func backupWithPolicy(policy backupv1alpha1.BackupDeletionPolicy) *backupv1alpha1.Backup {
-	backup := testBackup(backupv1alpha1.BackupStateSucceeded)
+func backupWithPolicy(policy backupv1.BackupDeletionPolicy) *backupv1.Backup {
+	backup := testBackup(backupv1.BackupStateSucceeded)
 	backup.Spec.DeletionPolicy = policy
 	return backup
 }
@@ -51,12 +51,12 @@ func TestCleanupBackupFollowsTheCurrentDeletionPolicy(t *testing.T) {
 	for _, tt := range []struct {
 		name      string
 		createdAs tidbbrv1.CleanPolicyType
-		policy    backupv1alpha1.BackupDeletionPolicy
+		policy    backupv1.BackupDeletionPolicy
 	}{
-		{"delete", tidbbrv1.CleanPolicyTypeDelete, backupv1alpha1.BackupDeletionPolicyDelete},
-		{"retain", tidbbrv1.CleanPolicyTypeRetain, backupv1alpha1.BackupDeletionPolicyRetain},
-		{"switched to retain", tidbbrv1.CleanPolicyTypeDelete, backupv1alpha1.BackupDeletionPolicyRetain},
-		{"switched to delete", tidbbrv1.CleanPolicyTypeRetain, backupv1alpha1.BackupDeletionPolicyDelete},
+		{"delete", tidbbrv1.CleanPolicyTypeDelete, backupv1.BackupDeletionPolicyDelete},
+		{"retain", tidbbrv1.CleanPolicyTypeRetain, backupv1.BackupDeletionPolicyRetain},
+		{"switched to retain", tidbbrv1.CleanPolicyTypeDelete, backupv1.BackupDeletionPolicyRetain},
+		{"switched to delete", tidbbrv1.CleanPolicyTypeRetain, backupv1.BackupDeletionPolicyDelete},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			backup := backupWithPolicy(tt.policy)
@@ -67,7 +67,7 @@ func TestCleanupBackupFollowsTheCurrentDeletionPolicy(t *testing.T) {
 				t.Fatalf("CleanupBackup = %v, %v; want to wait for the BR backup to go", done, err)
 			}
 			br, found := getBRBackup(t, cl)
-			if tt.policy == backupv1alpha1.BackupDeletionPolicyRetain {
+			if tt.policy == backupv1.BackupDeletionPolicyRetain {
 				if found {
 					t.Fatalf("BR backup still exists (cleanPolicy %s, finalizers %v): the data would not be retained",
 						br.Spec.CleanPolicy, br.Finalizers)
@@ -100,7 +100,7 @@ func TestCleanupBackupFollowsTheCurrentDeletionPolicy(t *testing.T) {
 // A BR backup already being deleted whose Backup now says Retain is released:
 // TiDB Operator would hold it for a clean that must not happen.
 func TestCleanupBackupReleasesABRBackupBeingDeletedWhenRetained(t *testing.T) {
-	backup := backupWithPolicy(backupv1alpha1.BackupDeletionPolicyRetain)
+	backup := backupWithPolicy(backupv1.BackupDeletionPolicyRetain)
 	c, cl := brContext(t, backup, completedBRBackup(tidbbrv1.CleanPolicyTypeDelete))
 	br, _ := getBRBackup(t, cl)
 	if err := cl.Delete(context.Background(), br); err != nil {
@@ -116,7 +116,7 @@ func TestCleanupBackupReleasesABRBackupBeingDeletedWhenRetained(t *testing.T) {
 }
 
 func TestCleanupBackupWaitsForTheCleanJob(t *testing.T) {
-	backup := backupWithPolicy(backupv1alpha1.BackupDeletionPolicyDelete)
+	backup := backupWithPolicy(backupv1.BackupDeletionPolicyDelete)
 	c, cl := brContext(t, backup, completedBRBackup(tidbbrv1.CleanPolicyTypeDelete))
 	br, _ := getBRBackup(t, cl)
 	if err := cl.Delete(context.Background(), br); err != nil {
@@ -148,7 +148,7 @@ func TestCleanupBackupWaitsForTheCleanJob(t *testing.T) {
 // Deleting a namespace deletes the BR backups without CleanupBackup, so they
 // carry the Backup's current policy all along.
 func TestSyncBackupKeepsTheCleanPolicyCurrent(t *testing.T) {
-	backup := backupWithPolicy(backupv1alpha1.BackupDeletionPolicyRetain)
+	backup := backupWithPolicy(backupv1.BackupDeletionPolicyRetain)
 	c, cl := brContext(t, backup, completedBRBackup(tidbbrv1.CleanPolicyTypeDelete))
 	if _, err := New().SyncBackup(c, backup); err != nil {
 		t.Fatal(err)
@@ -158,7 +158,7 @@ func TestSyncBackupKeepsTheCleanPolicyCurrent(t *testing.T) {
 		t.Errorf("cleanPolicy %s, finalizers %v; want Retain without the operator's finalizer", br.Spec.CleanPolicy, br.Finalizers)
 	}
 
-	backup.Spec.DeletionPolicy = backupv1alpha1.BackupDeletionPolicyDelete
+	backup.Spec.DeletionPolicy = backupv1.BackupDeletionPolicyDelete
 	if _, err := New().SyncBackup(c, backup); err != nil {
 		t.Fatal(err)
 	}

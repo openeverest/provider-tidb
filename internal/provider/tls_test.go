@@ -16,8 +16,8 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 
-	corev1alpha1 "github.com/openeverest/openeverest/v2/api/core/v1alpha1"
-	"github.com/openeverest/openeverest/v2/provider-runtime/controller"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
+	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 
 	tidbcorev1 "github.com/pingcap/tidb-operator/api/v2/core/v1alpha1"
 
@@ -27,15 +27,15 @@ import (
 
 // tlsInstance returns the test Instance with the cluster topology and, when
 // tls is not nil, spec.parameters.tls.
-func tlsInstance(t *testing.T, tls *definition.TLSParameters) *corev1alpha1.Instance {
+func tlsInstance(t *testing.T, tls *definition.TLSParameters) *oecorev1.Instance {
 	t.Helper()
 	in := testInstance("8.5.2")
-	in.Spec.Topology = &corev1alpha1.TopologySpec{Type: "cluster"}
+	in.Spec.Topology = &oecorev1.TopologySpec{Type: "cluster"}
 	setTLS(t, in, tls)
 	return in
 }
 
-func setTLS(t *testing.T, in *corev1alpha1.Instance, tls *definition.TLSParameters) {
+func setTLS(t *testing.T, in *oecorev1.Instance, tls *definition.TLSParameters) {
 	t.Helper()
 	if tls == nil {
 		return
@@ -64,7 +64,7 @@ func issueTLS(c *controller.Context, owner *tidbcorev1.Cluster) error {
 func tlsContext(t *testing.T, tls *definition.TLSParameters, objs ...client.Object) (*controller.Context, client.Client) {
 	t.Helper()
 	scheme := runtime.NewScheme()
-	for _, install := range []func(*runtime.Scheme) error{corev1alpha1.AddToScheme, tidbcorev1.Install, corev1.AddToScheme} {
+	for _, install := range []func(*runtime.Scheme) error{oecorev1.AddToScheme, tidbcorev1.Install, corev1.AddToScheme} {
 		if err := install(scheme); err != nil {
 			t.Fatal(err)
 		}

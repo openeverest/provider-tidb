@@ -152,7 +152,7 @@ ui:
                     required: true
             externalAccess:
               uiType: select
-              path: "spec.components.tidb.service.serviceType"
+              path: "spec.components.tidb.service.type"
               fieldParams:
                 label: "External access"
                 defaultValue: "ClusterIP"
@@ -359,7 +359,7 @@ ui:
                     required: true
             externalAccess:
               uiType: select
-              path: "spec.components.tiproxy.service.serviceType"
+              path: "spec.components.tiproxy.service.type"
               fieldParams:
                 label: "External access"
                 defaultValue: "ClusterIP"

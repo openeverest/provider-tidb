@@ -19,8 +19,8 @@ import (
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 
-	corev1alpha1 "github.com/openeverest/openeverest/v2/api/core/v1alpha1"
-	"github.com/openeverest/openeverest/v2/provider-runtime/controller"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
+	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 
 	tidbcorev1 "github.com/pingcap/tidb-operator/api/v2/core/v1alpha1"
 
@@ -56,7 +56,7 @@ func tlsParameters(c *controller.Context) definition.TLSParameters {
 	return params
 }
 
-func decodeTLSParameters(instance *corev1alpha1.Instance) (definition.TLSParameters, error) {
+func decodeTLSParameters(instance *oecorev1.Instance) (definition.TLSParameters, error) {
 	if instance == nil || instance.Spec.Parameters == nil || len(instance.Spec.Parameters.Raw) == 0 {
 		return definition.TLSParameters{}, nil
 	}

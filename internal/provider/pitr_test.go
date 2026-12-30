@@ -12,10 +12,10 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	backupv1alpha1 "github.com/openeverest/openeverest/v2/api/backup/v1alpha1"
-	commonv1alpha1 "github.com/openeverest/openeverest/v2/api/common/v1alpha1"
-	corev1alpha1 "github.com/openeverest/openeverest/v2/api/core/v1alpha1"
-	"github.com/openeverest/openeverest/v2/provider-runtime/controller"
+	backupv1 "github.com/openeverest/openeverest/api/v2/backup/v1"
+	commonv1 "github.com/openeverest/openeverest/api/v2/common/v1"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
+	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 
 	tidbbrv1 "github.com/pingcap/tidb-operator/api/v2/br/v1alpha1"
 	tidbcorev1 "github.com/pingcap/tidb-operator/api/v2/core/v1alpha1"
@@ -25,12 +25,12 @@ import (
 
 var pitrNow = time.Date(2026, 11, 4, 12, 0, 0, 0, time.UTC)
 
-func pitrBackupSpec(pitrStorage string) *corev1alpha1.InstanceBackupSpec {
-	spec := &corev1alpha1.InstanceBackupSpec{Enabled: true, ClassRef: commonv1alpha1.ObjectRef{Name: "br"}}
+func pitrBackupSpec(pitrStorage string) *oecorev1.InstanceBackupSpec {
+	spec := &oecorev1.InstanceBackupSpec{Enabled: true, ClassRef: commonv1.ObjectRef{Name: "br"}}
 	for _, name := range []string{"s3", "other"} {
-		s := corev1alpha1.InstanceBackupStorage{StorageRef: commonv1alpha1.ObjectRef{Name: name}}
+		s := oecorev1.InstanceBackupStorage{StorageRef: commonv1.ObjectRef{Name: name}}
 		if name == pitrStorage {
-			s.PITR = &corev1alpha1.InstanceBackupStoragePITR{Enabled: true}
+			s.PITR = &oecorev1.InstanceBackupStoragePITR{Enabled: true}
 		}
 		spec.Storages = append(spec.Storages, s)
 	}
@@ -38,7 +38,7 @@ func pitrBackupSpec(pitrStorage string) *corev1alpha1.InstanceBackupSpec {
 }
 
 // pitrContext is brContext for an Instance named instance whose backup spec is backup.
-func pitrContext(t *testing.T, instance string, backup *corev1alpha1.InstanceBackupSpec, objs ...client.Object) (*controller.Context, client.Client) {
+func pitrContext(t *testing.T, instance string, backup *oecorev1.InstanceBackupSpec, objs ...client.Object) (*controller.Context, client.Client) {
 	t.Helper()
 	_, cl := brContext(t, objs...)
 	in := testInstance("8.5.2")
@@ -98,12 +98,12 @@ func tsString(t time.Time) string {
 
 // fullBackup is a completed snapshot of instance on storage whose snapshot is at ts.
 func fullBackup(name, instance, storage string, ts time.Time) []client.Object {
-	b := &backupv1alpha1.Backup{
+	b := &backupv1.Backup{
 		ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: testNamespace},
-		Spec: backupv1alpha1.BackupSpec{
-			Origin:     backupv1alpha1.BackupOrigin{Type: "Instance", InstanceRef: &commonv1alpha1.ObjectRef{Name: instance}},
-			ClassRef:   commonv1alpha1.ObjectRef{Name: "br"},
-			StorageRef: commonv1alpha1.ObjectRef{Name: storage},
+		Spec: backupv1.BackupSpec{
+			Origin:     backupv1.BackupOrigin{Type: "Instance", InstanceRef: &commonv1.ObjectRef{Name: instance}},
+			ClassRef:   commonv1.ObjectRef{Name: "br"},
+			StorageRef: commonv1.ObjectRef{Name: storage},
 		},
 	}
 	br := &tidbbrv1.Backup{ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: testNamespace}}
@@ -176,7 +176,7 @@ func TestSyncLogBackupWaitsForTheDataSource(t *testing.T) {
 }
 
 func TestSyncLogBackupStopsWhenDisabledOrMoved(t *testing.T) {
-	for name, backup := range map[string]*corev1alpha1.InstanceBackupSpec{
+	for name, backup := range map[string]*oecorev1.InstanceBackupSpec{
 		"disabled":        pitrBackupSpec(""),
 		"backup disabled": {Enabled: false, Storages: pitrBackupSpec("s3").Storages},
 		"moved":           pitrBackupSpec("other"),
@@ -217,16 +217,16 @@ func TestSyncLogBackupHoldsAnEntryItCannotRender(t *testing.T) {
 		running    bool
 		wantReason string
 	}{
-		{name: "missing", storage: "missing", wantReason: corev1alpha1.ReasonBackupStorageNotFound},
-		{name: "not accepted", storage: "pending", wantReason: corev1alpha1.ReasonBackupStorageNotAccepted},
-		{name: "gcs", storage: "gcs", wantReason: corev1alpha1.ReasonImplementationUnsupported},
-		{name: "running log backup is kept", storage: "pending", running: true, wantReason: corev1alpha1.ReasonBackupStorageNotAccepted},
+		{name: "missing", storage: "missing", wantReason: oecorev1.ReasonBackupStorageNotFound},
+		{name: "not accepted", storage: "pending", wantReason: oecorev1.ReasonBackupStorageNotAccepted},
+		{name: "gcs", storage: "gcs", wantReason: oecorev1.ReasonImplementationUnsupported},
+		{name: "running log backup is kept", storage: "pending", running: true, wantReason: oecorev1.ReasonBackupStorageNotAccepted},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			backup := pitrBackupSpec("")
-			backup.Storages = append(backup.Storages, corev1alpha1.InstanceBackupStorage{
-				StorageRef: commonv1alpha1.ObjectRef{Name: tc.storage},
-				PITR:       &corev1alpha1.InstanceBackupStoragePITR{Enabled: true},
+			backup.Storages = append(backup.Storages, oecorev1.InstanceBackupStorage{
+				StorageRef: commonv1.ObjectRef{Name: tc.storage},
+				PITR:       &oecorev1.InstanceBackupStoragePITR{Enabled: true},
 			})
 			objs := append(readyGroups("orders"), notAccepted, gcs)
 			var running *tidbbrv1.Backup
@@ -310,29 +310,29 @@ func TestPITRWindow(t *testing.T) {
 
 	tests := map[string]struct {
 		objs                []client.Object
-		wantState           corev1alpha1.PITRState
+		wantState           oecorev1.PITRState
 		wantReason, wantMsg string
 		earliest, latest    time.Time
 	}{
 		"not started": {
-			wantState: corev1alpha1.PITRStateUnavailable, wantReason: pitrReasonStarting,
+			wantState: oecorev1.PITRStateUnavailable, wantReason: pitrReasonStarting,
 		},
 		"starting": {
 			objs:      []client.Object{runningLogBackup("orders", "s3", time.Time{}, time.Time{})},
-			wantState: corev1alpha1.PITRStateUnavailable, wantReason: pitrReasonStarting,
+			wantState: oecorev1.PITRStateUnavailable, wantReason: pitrReasonStarting,
 		},
 		"failed": {
 			objs:      []client.Object{failed},
-			wantState: corev1alpha1.PITRStateUnavailable, wantReason: pitrReasonFailed, wantMsg: "access denied",
+			wantState: oecorev1.PITRStateUnavailable, wantReason: pitrReasonFailed, wantMsg: "access denied",
 		},
 		"writing to another storage": {
 			objs:      []client.Object{runningLogBackup("orders", "other", start, pitrNow)},
-			wantState: corev1alpha1.PITRStateUnavailable, wantReason: pitrReasonStarting,
+			wantState: oecorev1.PITRStateUnavailable, wantReason: pitrReasonStarting,
 		},
 		"only full backups older than the log": {
 			objs: append(fullBackup("before", "orders", "s3", start.Add(-time.Hour)),
 				runningLogBackup("orders", "s3", start, pitrNow)),
-			wantState: corev1alpha1.PITRStateUnavailable, wantReason: pitrReasonNoBaseBackup, wantMsg: "Take a full backup",
+			wantState: oecorev1.PITRStateUnavailable, wantReason: pitrReasonNoBaseBackup, wantMsg: "Take a full backup",
 		},
 		"window": {
 			objs: concat(
@@ -343,19 +343,19 @@ func TestPITRWindow(t *testing.T) {
 				fullBackup("of-another-instance", "billing", "s3", start.Add(30*time.Minute)),
 				[]client.Object{runningLogBackup("orders", "s3", start, pitrNow.Add(-time.Minute))},
 			),
-			wantState: corev1alpha1.PITRStateAvailable, wantReason: pitrReasonWindowAvailable,
+			wantState: oecorev1.PITRStateAvailable, wantReason: pitrReasonWindowAvailable,
 			earliest: start.Add(time.Hour), latest: pitrNow.Add(-time.Minute),
 		},
 		"lagging": {
 			objs: append(fullBackup("first", "orders", "s3", start.Add(time.Hour)),
 				runningLogBackup("orders", "s3", start, pitrNow.Add(-time.Hour))),
-			wantState: corev1alpha1.PITRStateAvailable, wantReason: pitrReasonLagging, wantMsg: "1h0m0s behind",
+			wantState: oecorev1.PITRStateAvailable, wantReason: pitrReasonLagging, wantMsg: "1h0m0s behind",
 			earliest: start.Add(time.Hour), latest: pitrNow.Add(-time.Hour),
 		},
 		"log behind the only full backup": {
 			objs: append(fullBackup("first", "orders", "s3", pitrNow.Add(-time.Minute)),
 				runningLogBackup("orders", "s3", start, pitrNow.Add(-2*time.Minute))),
-			wantState: corev1alpha1.PITRStateUnavailable, wantReason: pitrReasonStarting,
+			wantState: oecorev1.PITRStateUnavailable, wantReason: pitrReasonStarting,
 		},
 	}
 	for name, tc := range tests {
@@ -403,23 +403,23 @@ func concat(lists ...[]client.Object) []client.Object {
 	return out
 }
 
-func pointInTimeRestore(name, target, source string, date *time.Time) *backupv1alpha1.Restore {
-	pitr := &backupv1alpha1.DataSourcePointInTime{
-		Source:         backupv1alpha1.StreamSource{StorageRef: commonv1alpha1.ObjectRef{Name: "s3"}},
-		RecoveryTarget: backupv1alpha1.RecoveryTargetLatest,
+func pointInTimeRestore(name, target, source string, date *time.Time) *backupv1.Restore {
+	pitr := &backupv1.DataSourcePointInTime{
+		Source:         backupv1.StreamSource{StorageRef: commonv1.ObjectRef{Name: "s3"}},
+		RecoveryTarget: backupv1.RecoveryTargetLatest,
 	}
 	if source != "" {
-		pitr.Source.InstanceRef = &commonv1alpha1.ObjectRef{Name: source}
+		pitr.Source.InstanceRef = &commonv1.ObjectRef{Name: source}
 	}
 	if date != nil {
-		pitr.RecoveryTarget = backupv1alpha1.RecoveryTargetDate
+		pitr.RecoveryTarget = backupv1.RecoveryTargetDate
 		pitr.Date = &metav1.Time{Time: *date}
 	}
-	return &backupv1alpha1.Restore{
+	return &backupv1.Restore{
 		ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: testNamespace, UID: types.UID("uid-" + name)},
-		Spec: backupv1alpha1.RestoreSpec{
-			InstanceRef: commonv1alpha1.ObjectRef{Name: target},
-			DataSource:  backupv1alpha1.DataSource{Type: backupv1alpha1.DataSourceTypePointInTime, PointInTime: pitr},
+		Spec: backupv1.RestoreSpec{
+			InstanceRef: commonv1.ObjectRef{Name: target},
+			DataSource:  backupv1.DataSource{Type: backupv1.DataSourceTypePointInTime, PointInTime: pitr},
 		},
 	}
 }
@@ -436,7 +436,7 @@ func TestPointInTimeRestoreRejectsTheStreamItsTargetWrites(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if exec.State != backupv1alpha1.RestoreStateFailed || !strings.Contains(exec.Message, "Create a new Instance") {
+		if exec.State != backupv1.RestoreStateFailed || !strings.Contains(exec.Message, "Create a new Instance") {
 			t.Errorf("source %q: got %s %q, want Failed pointing at a new Instance", source, exec.State, exec.Message)
 		}
 	}
@@ -454,16 +454,16 @@ func TestPointInTimeRestore(t *testing.T) {
 
 	tests := map[string]struct {
 		date      *time.Time
-		wantState backupv1alpha1.RestoreState
+		wantState backupv1.RestoreState
 		wantMsg   string
 		wantBase  string
 		wantTS    time.Time
 	}{
-		"latest":               {wantState: backupv1alpha1.RestoreStatePending, wantBase: "second", wantTS: checkpoint},
-		"between full backups": {date: at(2 * time.Hour), wantState: backupv1alpha1.RestoreStatePending, wantBase: "first", wantTS: start.Add(2 * time.Hour)},
-		"at a full backup":     {date: at(3 * time.Hour), wantState: backupv1alpha1.RestoreStatePending, wantBase: "second", wantTS: start.Add(3 * time.Hour)},
-		"before the window":    {date: at(30 * time.Minute), wantState: backupv1alpha1.RestoreStateFailed, wantMsg: "before the restorable window"},
-		"after the checkpoint": {date: &pitrNow, wantState: backupv1alpha1.RestoreStatePending, wantMsg: "to reach"},
+		"latest":               {wantState: backupv1.RestoreStatePending, wantBase: "second", wantTS: checkpoint},
+		"between full backups": {date: at(2 * time.Hour), wantState: backupv1.RestoreStatePending, wantBase: "first", wantTS: start.Add(2 * time.Hour)},
+		"at a full backup":     {date: at(3 * time.Hour), wantState: backupv1.RestoreStatePending, wantBase: "second", wantTS: start.Add(3 * time.Hour)},
+		"before the window":    {date: at(30 * time.Minute), wantState: backupv1.RestoreStateFailed, wantMsg: "before the restorable window"},
+		"after the checkpoint": {date: &pitrNow, wantState: backupv1.RestoreStatePending, wantMsg: "to reach"},
 	}
 	for name, tc := range tests {
 		t.Run(name, func(t *testing.T) {
@@ -548,7 +548,7 @@ func TestPointInTimeRestoreWaitsForTheLogBackup(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if exec.State != backupv1alpha1.RestoreStatePending || !strings.Contains(exec.Message, `log backup of Instance "orders"`) {
+	if exec.State != backupv1.RestoreStatePending || !strings.Contains(exec.Message, `log backup of Instance "orders"`) {
 		t.Errorf("got %s %q, want Pending on the log backup", exec.State, exec.Message)
 	}
 }
@@ -566,40 +566,40 @@ func TestRestoreIntoAnInstanceWithALogBackup(t *testing.T) {
 
 	tests := map[string]struct {
 		objs      []client.Object
-		wantState backupv1alpha1.RestoreState
+		wantState backupv1.RestoreState
 		wantMsg   string
 	}{
 		"log backup running": {
 			objs:      []client.Object{runningLogBackup("orders", "s3", pitrNow, pitrNow), tikvAt("v8.5.2")},
-			wantState: backupv1alpha1.RestoreStateFailed, wantMsg: "Turn off point-in-time recovery",
+			wantState: backupv1.RestoreStateFailed, wantMsg: "Turn off point-in-time recovery",
 		},
 		"log backup stopping": {
 			objs:      []client.Object{stopping, tikvAt("v8.5.2")},
-			wantState: backupv1alpha1.RestoreStatePending, wantMsg: "to stop",
+			wantState: backupv1.RestoreStatePending, wantMsg: "to stop",
 		},
 		"BR restores alongside the log backup": {
 			objs:      []client.Object{runningLogBackup("orders", "s3", pitrNow, pitrNow), tikvAt("v8.5.5")},
-			wantState: backupv1alpha1.RestoreStatePending,
+			wantState: backupv1.RestoreStatePending,
 		},
 		"no log backup": {
 			objs:      []client.Object{tikvAt("v8.5.2")},
-			wantState: backupv1alpha1.RestoreStatePending,
+			wantState: backupv1.RestoreStatePending,
 		},
 	}
 	for name, tc := range tests {
 		t.Run(name, func(t *testing.T) {
-			restore := &backupv1alpha1.Restore{
+			restore := &backupv1.Restore{
 				ObjectMeta: metav1.ObjectMeta{Name: "rollback", Namespace: testNamespace, UID: "restore-uid"},
-				Spec: backupv1alpha1.RestoreSpec{
-					InstanceRef: commonv1alpha1.ObjectRef{Name: "orders"},
-					DataSource: backupv1alpha1.DataSource{
-						Type:   backupv1alpha1.DataSourceTypeBackup,
-						Backup: &backupv1alpha1.DataSourceBackup{BackupRef: commonv1alpha1.ObjectRef{Name: "nightly"}},
+				Spec: backupv1.RestoreSpec{
+					InstanceRef: commonv1.ObjectRef{Name: "orders"},
+					DataSource: backupv1.DataSource{
+						Type:   backupv1.DataSourceTypeBackup,
+						Backup: &backupv1.DataSourceBackup{BackupRef: commonv1.ObjectRef{Name: "nightly"}},
 					},
 				},
 			}
 			c, _ := pitrContext(t, "orders", pitrBackupSpec("s3"),
-				append(tc.objs, testBackup(backupv1alpha1.BackupStateSucceeded), restore)...)
+				append(tc.objs, testBackup(backupv1.BackupStateSucceeded), restore)...)
 			exec, err := New().SyncRestore(c, restore)
 			if err != nil {
 				t.Fatal(err)
@@ -621,13 +621,13 @@ func TestPointInTimeRestoreAdoptsTheBaseBackupRootPassword(t *testing.T) {
 	br.Status.Phase = tidbbrv1.RestoreComplete
 	br.Status.TimeCompleted = metav1.NewTime(pitrNow)
 	c, cl := pitrContext(t, "clone", pitrBackupSpec(""), cloneCluster(), restore, br,
-		rootSecret(backupRootSecretName("first"), "at-first"), rootSecret(rootSecretName("clone"), "clone-own"))
+		rootSecret(backupRootSecretName("first"), "at-first"), ownRootSecret("clone", "clone-own"))
 
 	exec, err := New().SyncRestore(c, restore)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if exec.State != backupv1alpha1.RestoreStateSucceeded {
+	if exec.State != backupv1.RestoreStateSucceeded {
 		t.Fatalf("state %s", exec.State)
 	}
 	if pw, _ := secretPassword(t, cl, rootSecretName("clone")); pw != "at-first" {

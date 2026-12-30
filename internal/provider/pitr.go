@@ -14,11 +14,11 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 
-	backupv1alpha1 "github.com/openeverest/openeverest/v2/api/backup/v1alpha1"
-	commonv1alpha1 "github.com/openeverest/openeverest/v2/api/common/v1alpha1"
-	corev1alpha1 "github.com/openeverest/openeverest/v2/api/core/v1alpha1"
-	"github.com/openeverest/openeverest/v2/contract/referents"
-	"github.com/openeverest/openeverest/v2/provider-runtime/controller"
+	backupv1 "github.com/openeverest/openeverest/api/v2/backup/v1"
+	commonv1 "github.com/openeverest/openeverest/api/v2/common/v1"
+	"github.com/openeverest/openeverest/api/v2/contract/referents"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
+	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 
 	tidbbrv1 "github.com/pingcap/tidb-operator/api/v2/br/v1alpha1"
 	tidbcorev1 "github.com/pingcap/tidb-operator/api/v2/core/v1alpha1"
@@ -66,7 +66,7 @@ func logBackupDir(storagePath string) string {
 
 // pitrStorage returns the storage with point-in-time recovery enabled, if any.
 // The BackupClass allows one: TiDB runs one log backup per cluster.
-func pitrStorage(backup *corev1alpha1.InstanceBackupSpec) *corev1alpha1.InstanceBackupStorage {
+func pitrStorage(backup *oecorev1.InstanceBackupSpec) *oecorev1.InstanceBackupStorage {
 	if backup == nil || !backup.Enabled {
 		return nil
 	}
@@ -217,7 +217,7 @@ func restoreBlockedByLogBackup(c *controller.Context) (controller.RestoreExecuti
 	}
 	if !logBackup.DeletionTimestamp.IsZero() {
 		return controller.RestoreExecutionStatus{
-			State:   backupv1alpha1.RestoreStatePending,
+			State:   backupv1.RestoreStatePending,
 			Message: fmt.Sprintf("Waiting for the log backup of Instance %q to stop", c.Name()),
 		}, true, nil
 	}
@@ -229,7 +229,7 @@ func restoreBlockedByLogBackup(c *controller.Context) (controller.RestoreExecuti
 		return controller.RestoreExecutionStatus{}, false, nil
 	}
 	return controller.RestoreExecutionStatus{
-		State: backupv1alpha1.RestoreStateFailed,
+		State: backupv1.RestoreStateFailed,
 		Message: fmt.Sprintf("Turn off point-in-time recovery on Instance %q before restoring into it: "+
 			"BR before TiDB %s can't restore into a cluster while its log backup runs", c.Name(), brRestoreWithLogBackupVersion),
 	}, true, nil
@@ -246,7 +246,7 @@ type logStream struct {
 
 // openLogStream reads the log backup instance writes to storage. Without a
 // stream to read it returns the PITR status that says why.
-func openLogStream(c *controller.Context, instance, storage string) (*logStream, *corev1alpha1.InstanceBackupStoragePITRStatus, error) {
+func openLogStream(c *controller.Context, instance, storage string) (*logStream, *oecorev1.InstanceBackupStoragePITRStatus, error) {
 	logBackup := &tidbbrv1.Backup{}
 	found, err := c.Exists(logBackup, logBackupName(instance))
 	if err != nil {
@@ -291,7 +291,7 @@ type pitrBase struct {
 // covers onward, oldest first: BR restores one, then replays the log from its
 // snapshot. Older backups predate the log and the start of the window.
 func pitrBases(c *controller.Context, instance, storage string, stream *logStream) ([]pitrBase, error) {
-	list := &backupv1alpha1.BackupList{}
+	list := &backupv1.BackupList{}
 	if err := c.List(list); err != nil {
 		return nil, fmt.Errorf("list backups: %w", err)
 	}
@@ -328,14 +328,14 @@ func pitrBases(c *controller.Context, instance, storage string, stream *logStrea
 
 // BackupStorageStatuses publishes the health of the log backup and the
 // restorable window on the Instance's point-in-time recovery storage.
-func (p *Provider) BackupStorageStatuses(c *controller.Context) ([]corev1alpha1.InstanceBackupStorageStatus, error) {
+func (p *Provider) BackupStorageStatuses(c *controller.Context) ([]oecorev1.InstanceBackupStorageStatus, error) {
 	backup := c.Instance().Spec.Backup
 	if backup == nil || !backup.Enabled {
 		return nil, nil
 	}
-	statuses := make([]corev1alpha1.InstanceBackupStorageStatus, 0, len(backup.Storages))
+	statuses := make([]oecorev1.InstanceBackupStorageStatus, 0, len(backup.Storages))
 	for _, s := range backup.Storages {
-		status := corev1alpha1.InstanceBackupStorageStatus{Name: s.StorageRef.Name}
+		status := oecorev1.InstanceBackupStorageStatus{Name: s.StorageRef.Name}
 		if s.PITR != nil && s.PITR.Enabled {
 			window, err := pitrWindow(c, s.StorageRef.Name, time.Now())
 			if err != nil {
@@ -350,7 +350,7 @@ func (p *Provider) BackupStorageStatuses(c *controller.Context) ([]corev1alpha1.
 
 // pitrWindow spans from the oldest full backup the log covers to the log
 // backup's checkpoint: every point in between is restorable.
-func pitrWindow(c *controller.Context, storage string, now time.Time) (*corev1alpha1.InstanceBackupStoragePITRStatus, error) {
+func pitrWindow(c *controller.Context, storage string, now time.Time) (*oecorev1.InstanceBackupStoragePITRStatus, error) {
 	stream, unavailable, err := openLogStream(c, c.Name(), storage)
 	if err != nil || unavailable != nil {
 		return unavailable, err
@@ -369,10 +369,10 @@ func pitrWindow(c *controller.Context, storage string, now time.Time) (*corev1al
 	}
 	earliest := metav1.NewTime(tsTime(bases[0].ts))
 	latest := metav1.NewTime(tsTime(stream.checkpoint))
-	status := &corev1alpha1.InstanceBackupStoragePITRStatus{
+	status := &oecorev1.InstanceBackupStoragePITRStatus{
 		EarliestRestorableTime: &earliest,
 		LatestRestorableTime:   &latest,
-		State:                  corev1alpha1.PITRStateAvailable,
+		State:                  oecorev1.PITRStateAvailable,
 		Reason:                 pitrReasonWindowAvailable,
 	}
 	if lag := now.Sub(latest.Time); lag > logBackupMaxLag {
@@ -383,9 +383,9 @@ func pitrWindow(c *controller.Context, storage string, now time.Time) (*corev1al
 	return status, nil
 }
 
-func unavailablePITR(reason, message string) *corev1alpha1.InstanceBackupStoragePITRStatus {
-	return &corev1alpha1.InstanceBackupStoragePITRStatus{
-		State:   corev1alpha1.PITRStateUnavailable,
+func unavailablePITR(reason, message string) *oecorev1.InstanceBackupStoragePITRStatus {
+	return &oecorev1.InstanceBackupStoragePITRStatus{
+		State:   oecorev1.PITRStateUnavailable,
 		Reason:  reason,
 		Message: message,
 	}
@@ -403,11 +403,11 @@ func formatTS(ts uint64) string {
 // syncPointInTimeRestore restores a point of an Instance's log backup into
 // this Instance's cluster: BR restores the newest full backup at or before the
 // point, then replays the log up to it.
-func syncPointInTimeRestore(c *controller.Context, restore *backupv1alpha1.Restore) (controller.RestoreExecutionStatus, error) {
+func syncPointInTimeRestore(c *controller.Context, restore *backupv1.Restore) (controller.RestoreExecutionStatus, error) {
 	source := referents.RestoreStreamInstanceName(restore)
 	if source == c.Name() {
 		return controller.RestoreExecutionStatus{
-			State: backupv1alpha1.RestoreStateFailed,
+			State: backupv1.RestoreStateFailed,
 			Message: fmt.Sprintf("TiDB restores a point in time only into an empty cluster that runs no log backup, "+
 				"so Instance %q can't be rolled back in place. Create a new Instance from it with "+
 				"spec.dataSource.pointInTime.source.instanceRef.name: %s", c.Name(), c.Name()),
@@ -426,23 +426,23 @@ func syncPointInTimeRestore(c *controller.Context, restore *backupv1alpha1.Resto
 	// The restored mysql.user is the base backup's plus what the log replays,
 	// so root has the password recorded with the base backup unless it was
 	// changed in between.
-	base := &backupv1alpha1.Backup{
+	base := &backupv1.Backup{
 		ObjectMeta: metav1.ObjectMeta{Name: brRestore.Annotations[annotationPITRBaseBackup], Namespace: restore.Namespace},
 	}
-	base.Spec.Origin.InstanceRef = &commonv1alpha1.ObjectRef{Name: source}
+	base.Spec.Origin.InstanceRef = &commonv1.ObjectRef{Name: source}
 	return restoreExecutionStatus(c, restore, brRestore, base)
 }
 
 // startPointInTimeRestore picks the point and the full backup to start from,
 // once, and creates the BR Restore, or reports why it can't start yet or at all.
-func startPointInTimeRestore(c *controller.Context, restore *backupv1alpha1.Restore, source string) (controller.RestoreExecutionStatus, error) {
+func startPointInTimeRestore(c *controller.Context, restore *backupv1.Restore, source string) (controller.RestoreExecutionStatus, error) {
 	pitr := restore.Spec.DataSource.PointInTime
 	storageName := pitr.Source.StorageRef.Name
 	pending := func(format string, args ...any) controller.RestoreExecutionStatus {
-		return controller.RestoreExecutionStatus{State: backupv1alpha1.RestoreStatePending, Message: fmt.Sprintf(format, args...)}
+		return controller.RestoreExecutionStatus{State: backupv1.RestoreStatePending, Message: fmt.Sprintf(format, args...)}
 	}
 	failed := func(format string, args ...any) controller.RestoreExecutionStatus {
-		return controller.RestoreExecutionStatus{State: backupv1alpha1.RestoreStateFailed, Message: fmt.Sprintf(format, args...)}
+		return controller.RestoreExecutionStatus{State: backupv1.RestoreStateFailed, Message: fmt.Sprintf(format, args...)}
 	}
 
 	found, err := c.Exists(&tidbcorev1.Cluster{}, c.Name())
@@ -465,7 +465,7 @@ func startPointInTimeRestore(c *controller.Context, restore *backupv1alpha1.Rest
 	}
 
 	target := stream.checkpoint
-	if pitr.RecoveryTarget == backupv1alpha1.RecoveryTargetDate {
+	if pitr.RecoveryTarget == backupv1.RecoveryTargetDate {
 		target = tidbbrv1.GoTimeToTS(pitr.Date.Time)
 		if target > stream.checkpoint {
 			return pending("Waiting for the log backup of Instance %q to reach %s; it is at %s",
@@ -485,7 +485,7 @@ func startPointInTimeRestore(c *controller.Context, restore *backupv1alpha1.Rest
 	}
 	switch {
 	case base != nil:
-	case pitr.RecoveryTarget != backupv1alpha1.RecoveryTargetDate:
+	case pitr.RecoveryTarget != backupv1.RecoveryTargetDate:
 		return pending("Waiting for a full backup of Instance %q on storage %q that the log backup covers", source, storageName), nil
 	case len(bases) == 0:
 		return failed("%s isn't restorable: Instance %q has no full backup on storage %q since its log backup started at %s",

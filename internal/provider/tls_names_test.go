@@ -13,8 +13,8 @@ import (
 	"k8s.io/utils/ptr"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	corev1alpha1 "github.com/openeverest/openeverest/v2/api/core/v1alpha1"
-	"github.com/openeverest/openeverest/v2/provider-runtime/controller"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
+	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 
 	tidbcorev1 "github.com/pingcap/tidb-operator/api/v2/core/v1alpha1"
 
@@ -63,7 +63,7 @@ func TestAppliedAdditionalNames(t *testing.T) {
 			}
 			c, _ := tlsContext(t, desired, objs...)
 			if tt.approve != "" {
-				c.Instance().Spec.Maintenance = &corev1alpha1.MaintenanceSpec{Approved: tt.approve}
+				c.Instance().Spec.Maintenance = &oecorev1.MaintenanceSpec{Approved: tt.approve}
 			}
 			got, err := appliedAdditionalNames(c, clusterWithNames(tt.recorded), tlsParameters(c))
 			if err != nil {
@@ -235,7 +235,7 @@ func TestSyncRequireSecureTransport(t *testing.T) {
 }
 
 func TestValidateTLSParameters(t *testing.T) {
-	legacy := func() *corev1alpha1.Instance {
+	legacy := func() *oecorev1.Instance {
 		in := tlsInstance(t, nil)
 		in.Spec.Topology.Parameters = &runtime.RawExtension{Raw: []byte(`{"tls":{"cluster":true,"client":true}}`)}
 		return in
@@ -243,8 +243,8 @@ func TestValidateTLSParameters(t *testing.T) {
 	tests := []struct {
 		name      string
 		tls       *definition.TLSParameters
-		instance  *corev1alpha1.Instance
-		old       *corev1alpha1.Instance
+		instance  *oecorev1.Instance
+		old       *oecorev1.Instance
 		wantField string
 	}{
 		{name: "preferTLS", tls: tlsMode(definition.TLSModePrefer)},

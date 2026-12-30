@@ -1,7 +1,7 @@
 # A new Instance seeded from the source's stream at POINT (filled in by the
 # test). It enables point-in-time recovery itself, which must wait until the
 # seeding restore is done.
-apiVersion: core.openeverest.io/v1alpha1
+apiVersion: core.openeverest.io/v1
 kind: Instance
 metadata:
   name: clone
@@ -36,5 +36,5 @@ spec:
       source:
         instanceRef: {name: test-instance}
         storageRef: {name: s3-store}
-      recoveryTarget: date
+      recoveryTarget: Date
       date: "POINT"

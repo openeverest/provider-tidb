@@ -9,8 +9,8 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 
-	commonv1alpha1 "github.com/openeverest/openeverest/v2/api/common/v1alpha1"
-	"github.com/openeverest/openeverest/v2/provider-runtime/controller"
+	commonv1 "github.com/openeverest/openeverest/api/v2/common/v1"
+	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 
 	tidbcorev1 "github.com/pingcap/tidb-operator/api/v2/core/v1alpha1"
 
@@ -30,7 +30,7 @@ func pdContext(t *testing.T, objs ...client.Object) *controller.Context {
 func TestNewPDGroupWaitsForItsDNSName(t *testing.T) {
 	c := pdContext(t)
 	comp := testInstance(testVersion).Spec.Components[common.ComponentPD]
-	comp.SchedulingPolicy = &commonv1alpha1.SchedulingPolicy{NodeSelector: map[string]string{"disk": "ssd"}}
+	comp.SchedulingPolicy = &commonv1.SchedulingPolicy{NodeSelector: map[string]string{"disk": "ssd"}}
 	group := buildPDGroup(c, comp, "pingcap/pd:v8.5.2")
 
 	if err := addPDDNSWait(c, group, "pingcap/pd:v8.5.2"); err != nil {

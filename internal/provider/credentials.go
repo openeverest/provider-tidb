@@ -15,8 +15,8 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 
-	backupv1alpha1 "github.com/openeverest/openeverest/v2/api/backup/v1alpha1"
-	"github.com/openeverest/openeverest/v2/provider-runtime/controller"
+	backupv1 "github.com/openeverest/openeverest/api/v2/backup/v1"
+	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 )
 
 const (
@@ -156,7 +156,7 @@ func backupRootSecretName(backup string) string {
 // recordBackupRootPassword stores the Instance's root password next to a
 // backup. A BR snapshot includes mysql.user, so whoever restores it gets this
 // password for root. The Secret is written once, when the backup starts.
-func recordBackupRootPassword(c *controller.Context, backup *backupv1alpha1.Backup) error {
+func recordBackupRootPassword(c *controller.Context, backup *backupv1.Backup) error {
 	err := c.Get(&corev1.Secret{}, backupRootSecretName(backup.Name))
 	if err == nil {
 		return nil
@@ -189,7 +189,7 @@ func recordBackupRootPassword(c *controller.Context, backup *backupv1alpha1.Back
 // restoredRootPassword returns the root password the data of a backup carries:
 // the one recorded with the backup or, for backups taken before that was
 // recorded, the source Instance's current one. Empty if neither is known.
-func restoredRootPassword(c *controller.Context, backup *backupv1alpha1.Backup) (string, error) {
+func restoredRootPassword(c *controller.Context, backup *backupv1.Backup) (string, error) {
 	names := []string{backupRootSecretName(backup.Name)}
 	if ref := backup.Spec.Origin.InstanceRef; ref != nil {
 		names = append(names, rootSecretName(ref.Name))
@@ -214,7 +214,7 @@ func restoredRootPassword(c *controller.Context, backup *backupv1alpha1.Backup) 
 // Restores are ordered by completion time: one that completed no later than
 // the restore the password last came from leaves it alone. It reports false
 // when the backup's root password is unknown.
-func adoptRestoredRootPassword(c *controller.Context, restore *backupv1alpha1.Restore, backup *backupv1alpha1.Backup, completed time.Time) (bool, error) {
+func adoptRestoredRootPassword(c *controller.Context, restore *backupv1.Restore, backup *backupv1.Backup, completed time.Time) (bool, error) {
 	password, err := restoredRootPassword(c, backup)
 	if err != nil || password == "" {
 		return false, err

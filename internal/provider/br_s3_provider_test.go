@@ -10,10 +10,10 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	backupv1alpha1 "github.com/openeverest/openeverest/v2/api/backup/v1alpha1"
-	commonv1alpha1 "github.com/openeverest/openeverest/v2/api/common/v1alpha1"
-	s3class "github.com/openeverest/openeverest/v2/backupstorageclasses/s3"
-	"github.com/openeverest/openeverest/v2/provider-runtime/controller"
+	backupv1 "github.com/openeverest/openeverest/api/v2/backup/v1"
+	commonv1 "github.com/openeverest/openeverest/api/v2/common/v1"
+	s3class "github.com/openeverest/openeverest/backupstorageclasses/v2/s3"
+	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 
 	tidbbrv1 "github.com/pingcap/tidb-operator/api/v2/br/v1alpha1"
 
@@ -64,17 +64,17 @@ func TestBackupAndRestoreToS3CompatibleStorage(t *testing.T) {
 		t.Errorf("BR backup writes to %s/%s, want bucket/%s", br.Spec.S3.Bucket, br.Spec.S3.Prefix, want)
 	}
 
-	restore := &backupv1alpha1.Restore{
+	restore := &backupv1.Restore{
 		ObjectMeta: metav1.ObjectMeta{Name: "clone", Namespace: testNamespace, UID: "restore-uid"},
-		Spec: backupv1alpha1.RestoreSpec{
-			InstanceRef: commonv1alpha1.ObjectRef{Name: "orders"},
-			DataSource: backupv1alpha1.DataSource{
-				Type:   backupv1alpha1.DataSourceTypeBackup,
-				Backup: &backupv1alpha1.DataSourceBackup{BackupRef: commonv1alpha1.ObjectRef{Name: "nightly"}},
+		Spec: backupv1.RestoreSpec{
+			InstanceRef: commonv1.ObjectRef{Name: "orders"},
+			DataSource: backupv1.DataSource{
+				Type:   backupv1.DataSourceTypeBackup,
+				Backup: &backupv1.DataSourceBackup{BackupRef: commonv1.ObjectRef{Name: "nightly"}},
 			},
 		},
 	}
-	c, cl = brContext(t, testBackup(backupv1alpha1.BackupStateSucceeded), restore)
+	c, cl = brContext(t, testBackup(backupv1.BackupStateSucceeded), restore)
 	if _, err := New().SyncRestore(c, restore); err != nil {
 		t.Fatalf("SyncRestore: %v", err)
 	}
@@ -92,15 +92,15 @@ func TestBackupAndRestoreToS3CompatibleStorage(t *testing.T) {
 
 // A backup whose path was never recorded can't be found in its storage.
 func TestRestoreOfABackupWithoutAPathFails(t *testing.T) {
-	src := testBackup(backupv1alpha1.BackupStateSucceeded)
+	src := testBackup(backupv1.BackupStateSucceeded)
 	src.Status.Path = ""
-	restore := &backupv1alpha1.Restore{
+	restore := &backupv1.Restore{
 		ObjectMeta: metav1.ObjectMeta{Name: "clone", Namespace: testNamespace},
-		Spec: backupv1alpha1.RestoreSpec{
-			InstanceRef: commonv1alpha1.ObjectRef{Name: "orders"},
-			DataSource: backupv1alpha1.DataSource{
-				Type:   backupv1alpha1.DataSourceTypeBackup,
-				Backup: &backupv1alpha1.DataSourceBackup{BackupRef: commonv1alpha1.ObjectRef{Name: "nightly"}},
+		Spec: backupv1.RestoreSpec{
+			InstanceRef: commonv1.ObjectRef{Name: "orders"},
+			DataSource: backupv1.DataSource{
+				Type:   backupv1.DataSourceTypeBackup,
+				Backup: &backupv1.DataSourceBackup{BackupRef: commonv1.ObjectRef{Name: "nightly"}},
 			},
 		},
 	}
@@ -109,7 +109,7 @@ func TestRestoreOfABackupWithoutAPathFails(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if exec.State != backupv1alpha1.RestoreStateFailed || !strings.Contains(exec.Message, "BackupLocationUnknown") {
+	if exec.State != backupv1.RestoreStateFailed || !strings.Contains(exec.Message, "BackupLocationUnknown") {
 		t.Errorf("got %s %q, want Failed with BackupLocationUnknown", exec.State, exec.Message)
 	}
 	if err := cl.Get(context.Background(), client.ObjectKey{Namespace: testNamespace, Name: "clone"}, &tidbbrv1.Restore{}); err == nil {
@@ -146,13 +146,13 @@ func TestShippedBackupClass(t *testing.T) {
 // BR backup that already exists keeps the folder it wrote to, and an edit of
 // the storage BR can't take doesn't fail it; a restore reads that folder.
 func TestExistingBRBackupKeepsItsStorage(t *testing.T) {
-	backup := testBackup(backupv1alpha1.BackupStateSucceeded)
+	backup := testBackup(backupv1.BackupStateSucceeded)
 	legacy := &tidbbrv1.Backup{ObjectMeta: metav1.ObjectMeta{Name: "nightly", Namespace: testNamespace}}
 	legacy.Spec.Mode = tidbbrv1.BackupModeSnapshot
 	legacy.Spec.S3 = &tidbbrv1.S3StorageProvider{Bucket: "bucket", Prefix: "db/orders/nightly"}
 	legacy.Status.Phase = tidbbrv1.BackupComplete
 	tlsStorage := testBackupStorage("s3", `{"region":"us-east-1","endpointURL":"https://s3:9000"}`)
-	tlsStorage.Spec.TLS = &commonv1alpha1.TLSConfig{InsecureSkipVerify: true}
+	tlsStorage.Spec.TLS = &commonv1.TLSConfig{InsecureSkipVerify: true}
 
 	c, cl := brContext(t, backup, legacy)
 	if err := cl.Update(context.Background(), mergeStorage(t, cl, tlsStorage)); err != nil {
@@ -162,7 +162,7 @@ func TestExistingBRBackupKeepsItsStorage(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if exec.State != backupv1alpha1.BackupStateSucceeded {
+	if exec.State != backupv1.BackupStateSucceeded {
 		t.Errorf("state = %s %q, want Succeeded", exec.State, exec.Message)
 	}
 	br := &tidbbrv1.Backup{}
@@ -173,13 +173,13 @@ func TestExistingBRBackupKeepsItsStorage(t *testing.T) {
 		t.Errorf("BR backup prefix = %q, want the folder it wrote to", br.Spec.S3.Prefix)
 	}
 
-	restore := &backupv1alpha1.Restore{
+	restore := &backupv1.Restore{
 		ObjectMeta: metav1.ObjectMeta{Name: "clone", Namespace: testNamespace},
-		Spec: backupv1alpha1.RestoreSpec{
-			InstanceRef: commonv1alpha1.ObjectRef{Name: "orders"},
-			DataSource: backupv1alpha1.DataSource{
-				Type:   backupv1alpha1.DataSourceTypeBackup,
-				Backup: &backupv1alpha1.DataSourceBackup{BackupRef: commonv1alpha1.ObjectRef{Name: "nightly"}},
+		Spec: backupv1.RestoreSpec{
+			InstanceRef: commonv1.ObjectRef{Name: "orders"},
+			DataSource: backupv1.DataSource{
+				Type:   backupv1.DataSourceTypeBackup,
+				Backup: &backupv1.DataSourceBackup{BackupRef: commonv1.ObjectRef{Name: "nightly"}},
 			},
 		},
 	}
@@ -197,9 +197,9 @@ func TestExistingBRBackupKeepsItsStorage(t *testing.T) {
 }
 
 // mergeStorage returns the stored BackupStorage named like bs with bs's spec.
-func mergeStorage(t *testing.T, cl client.Client, bs *backupv1alpha1.BackupStorage) *backupv1alpha1.BackupStorage {
+func mergeStorage(t *testing.T, cl client.Client, bs *backupv1.BackupStorage) *backupv1.BackupStorage {
 	t.Helper()
-	stored := &backupv1alpha1.BackupStorage{}
+	stored := &backupv1.BackupStorage{}
 	if err := cl.Get(context.Background(), client.ObjectKeyFromObject(bs), stored); err != nil {
 		t.Fatal(err)
 	}

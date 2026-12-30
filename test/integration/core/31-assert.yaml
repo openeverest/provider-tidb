@@ -5,7 +5,7 @@ kind: Secret
 metadata:
   name: root-instance-tidb-root
   ownerReferences:
-    - apiVersion: core.openeverest.io/v1alpha1
+    - apiVersion: core.openeverest.io/v1
       kind: Instance
       name: root-instance
 data:

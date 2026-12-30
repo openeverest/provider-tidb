@@ -23,10 +23,10 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/predicate"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
-	backupv1alpha1 "github.com/openeverest/openeverest/v2/api/backup/v1alpha1"
-	commonv1alpha1 "github.com/openeverest/openeverest/v2/api/common/v1alpha1"
-	corev1alpha1 "github.com/openeverest/openeverest/v2/api/core/v1alpha1"
-	"github.com/openeverest/openeverest/v2/provider-runtime/controller"
+	backupv1 "github.com/openeverest/openeverest/api/v2/backup/v1"
+	commonv1 "github.com/openeverest/openeverest/api/v2/common/v1"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
+	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 
 	"github.com/openeverest/provider-tidb/internal/common"
 )
@@ -60,21 +60,21 @@ type BackupScheduler struct {
 func SetupBackupScheduler(mgr ctrl.Manager) error {
 	s := &BackupScheduler{client: mgr.GetClient(), now: time.Now}
 	return ctrl.NewControllerManagedBy(mgr).
-		Named(common.ProviderName + "-backup-scheduler").
-		For(&corev1alpha1.Instance{}, builder.WithPredicates(predicate.NewPredicateFuncs(isProviderInstance))).
-		Watches(&backupv1alpha1.Backup{}, handler.EnqueueRequestsFromMapFunc(instanceForScheduledBackup)).
+		Named(common.ProviderName+"-backup-scheduler").
+		For(&oecorev1.Instance{}, builder.WithPredicates(predicate.NewPredicateFuncs(isProviderInstance))).
+		Watches(&backupv1.Backup{}, handler.EnqueueRequestsFromMapFunc(instanceForScheduledBackup)).
 		Complete(s)
 }
 
 func isProviderInstance(obj client.Object) bool {
-	in, ok := obj.(*corev1alpha1.Instance)
+	in, ok := obj.(*oecorev1.Instance)
 	return ok && in.Spec.ProviderRef.Name == common.ProviderName
 }
 
 // instanceForScheduledBackup re-runs the scheduler when a scheduled backup
 // changes, so a finished run unblocks the next slot and triggers pruning.
 func instanceForScheduledBackup(_ context.Context, obj client.Object) []reconcile.Request {
-	b, ok := obj.(*backupv1alpha1.Backup)
+	b, ok := obj.(*backupv1.Backup)
 	if !ok || b.Spec.ScheduleName == "" || b.Spec.Origin.InstanceRef == nil {
 		return nil
 	}
@@ -84,7 +84,7 @@ func instanceForScheduledBackup(_ context.Context, obj client.Object) []reconcil
 // Reconcile fires every due schedule slot and applies retention, then requeues
 // for the earliest upcoming slot.
 func (s *BackupScheduler) Reconcile(ctx context.Context, req reconcile.Request) (reconcile.Result, error) {
-	in := &corev1alpha1.Instance{}
+	in := &oecorev1.Instance{}
 	if err := s.client.Get(ctx, req.NamespacedName, in); err != nil {
 		return reconcile.Result{}, client.IgnoreNotFound(err)
 	}
@@ -92,7 +92,7 @@ func (s *BackupScheduler) Reconcile(ctx context.Context, req reconcile.Request) 
 		return reconcile.Result{}, nil
 	}
 
-	list := &backupv1alpha1.BackupList{}
+	list := &backupv1.BackupList{}
 	if err := s.client.List(ctx, list,
 		client.InNamespace(in.Namespace),
 		client.MatchingFields{controller.IndexBackupInstanceName: in.Name},
@@ -138,11 +138,11 @@ func (s *BackupScheduler) Reconcile(ctx context.Context, req reconcile.Request) 
 // same schedule is still in progress.
 func (s *BackupScheduler) fireDueSlot(
 	ctx context.Context,
-	in *corev1alpha1.Instance,
-	storageRef commonv1alpha1.ObjectRef,
-	schedule corev1alpha1.InstanceBackupSchedule,
+	in *oecorev1.Instance,
+	storageRef commonv1.ObjectRef,
+	schedule oecorev1.InstanceBackupSchedule,
 	cronSchedule cron.Schedule,
-	backups []backupv1alpha1.Backup,
+	backups []backupv1.Backup,
 	now time.Time,
 ) (time.Time, error) {
 	next := cronSchedule.Next(now)
@@ -167,12 +167,12 @@ func (s *BackupScheduler) fireDueSlot(
 		return earliest(next, now.Add(scheduleRetryInterval)), nil
 	}
 
-	backup := &backupv1alpha1.Backup{
+	backup := &backupv1.Backup{
 		ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: in.Namespace},
-		Spec: backupv1alpha1.BackupSpec{
-			Origin: backupv1alpha1.BackupOrigin{
-				Type:        backupv1alpha1.BackupOriginTypeInstance,
-				InstanceRef: &commonv1alpha1.ObjectRef{Name: in.Name},
+		Spec: backupv1.BackupSpec{
+			Origin: backupv1.BackupOrigin{
+				Type:        backupv1.BackupOriginTypeInstance,
+				InstanceRef: &commonv1.ObjectRef{Name: in.Name},
 			},
 			ClassRef:     in.Spec.Backup.ClassRef,
 			StorageRef:   storageRef,
@@ -192,8 +192,8 @@ func (s *BackupScheduler) fireDueSlot(
 // storage is removed too.
 func (s *BackupScheduler) applyRetention(
 	ctx context.Context,
-	schedule corev1alpha1.InstanceBackupSchedule,
-	backups []backupv1alpha1.Backup,
+	schedule oecorev1.InstanceBackupSchedule,
+	backups []backupv1.Backup,
 	now time.Time,
 ) error {
 	expired, err := expiredBackups(backups, schedule.Retention, now)
@@ -212,7 +212,7 @@ func (s *BackupScheduler) applyRetention(
 
 // validateBackupSchedules reports every schedule whose cron expression the
 // scheduler cannot run.
-func validateBackupSchedules(backup *corev1alpha1.InstanceBackupSpec) error {
+func validateBackupSchedules(backup *oecorev1.InstanceBackupSpec) error {
 	if backup == nil || !backup.Enabled {
 		return nil
 	}
@@ -275,12 +275,12 @@ func dnsLabel(s string) string {
 
 // instanceCanBackUp reports whether the cluster is serving and can take a
 // backup: clients can connect, so PD and TiKV, which BR talks to, are up.
-func instanceCanBackUp(in *corev1alpha1.Instance) bool {
-	return meta.IsStatusConditionTrue(in.Status.Conditions, corev1alpha1.ConditionAvailable)
+func instanceCanBackUp(in *oecorev1.Instance) bool {
+	return meta.IsStatusConditionTrue(in.Status.Conditions, oecorev1.ConditionAvailable)
 }
 
-func backupsOfSchedule(all []backupv1alpha1.Backup, schedule string) []backupv1alpha1.Backup {
-	var out []backupv1alpha1.Backup
+func backupsOfSchedule(all []backupv1.Backup, schedule string) []backupv1.Backup {
+	var out []backupv1.Backup
 	for _, b := range all {
 		if b.Spec.ScheduleName == schedule {
 			out = append(out, b)
@@ -289,7 +289,7 @@ func backupsOfSchedule(all []backupv1alpha1.Backup, schedule string) []backupv1a
 	return out
 }
 
-func inProgressBackup(backups []backupv1alpha1.Backup) string {
+func inProgressBackup(backups []backupv1.Backup) string {
 	for _, b := range backups {
 		if b.DeletionTimestamp.IsZero() && !backupFinished(&b) {
 			return b.Name
@@ -298,8 +298,8 @@ func inProgressBackup(backups []backupv1alpha1.Backup) string {
 	return ""
 }
 
-func backupFinished(b *backupv1alpha1.Backup) bool {
-	return b.Status.State == backupv1alpha1.BackupStateSucceeded || b.Status.State == backupv1alpha1.BackupStateFailed
+func backupFinished(b *backupv1.Backup) bool {
+	return b.Status.State == backupv1.BackupStateSucceeded || b.Status.State == backupv1.BackupStateFailed
 }
 
 // expiredBackups returns the finished backups that fall outside retention.
@@ -310,11 +310,11 @@ func backupFinished(b *backupv1alpha1.Backup) bool {
 //     successful backup so a stalled schedule never prunes its last good copy.
 //
 // In-progress backups are never expired.
-func expiredBackups(backups []backupv1alpha1.Backup, retention *corev1alpha1.BackupScheduleRetention, now time.Time) ([]*backupv1alpha1.Backup, error) {
+func expiredBackups(backups []backupv1.Backup, retention *oecorev1.BackupScheduleRetention, now time.Time) ([]*backupv1.Backup, error) {
 	if retention == nil {
 		return nil, nil
 	}
-	var finished []*backupv1alpha1.Backup
+	var finished []*backupv1.Backup
 	for i := range backups {
 		b := &backups[i]
 		if b.DeletionTimestamp.IsZero() && backupFinished(b) {
@@ -330,13 +330,13 @@ func expiredBackups(backups []backupv1alpha1.Backup, retention *corev1alpha1.Bac
 	})
 
 	switch retention.Type {
-	case corev1alpha1.BackupScheduleRetentionTypeCount:
+	case oecorev1.BackupScheduleRetentionTypeCount:
 		if retention.Count == nil {
 			return nil, errors.New("count retention without a count")
 		}
 		succeeded := 0
 		for i, b := range finished {
-			if b.Status.State != backupv1alpha1.BackupStateSucceeded {
+			if b.Status.State != backupv1.BackupStateSucceeded {
 				continue
 			}
 			succeeded++
@@ -345,16 +345,16 @@ func expiredBackups(backups []backupv1alpha1.Backup, retention *corev1alpha1.Bac
 			}
 		}
 		return nil, nil
-	case corev1alpha1.BackupScheduleRetentionTypeTime:
+	case oecorev1.BackupScheduleRetentionTypeTime:
 		cutoff, err := retentionCutoff(retention.Duration, now)
 		if err != nil {
 			return nil, err
 		}
 		newestSucceeded := true
-		var expired []*backupv1alpha1.Backup
+		var expired []*backupv1.Backup
 		for _, b := range finished {
 			keep := !b.CreationTimestamp.Time.Before(cutoff)
-			if b.Status.State == backupv1alpha1.BackupStateSucceeded && newestSucceeded {
+			if b.Status.State == backupv1.BackupStateSucceeded && newestSucceeded {
 				keep, newestSucceeded = true, false
 			}
 			if !keep {

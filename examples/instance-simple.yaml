@@ -1,6 +1,6 @@
 # Minimal Instance CR — smallest viable TiDB cluster (single node per component).
 # Suitable for local development only; not a production layout.
-apiVersion: core.openeverest.io/v1alpha1
+apiVersion: core.openeverest.io/v1
 kind: Instance
 metadata:
   name: tidb-simple

@@ -6,8 +6,8 @@ import (
 
 	"golang.org/x/mod/semver"
 
-	corev1alpha1 "github.com/openeverest/openeverest/v2/api/core/v1alpha1"
-	"github.com/openeverest/openeverest/v2/provider-runtime/controller"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
+	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 
 	tidbcorev1 "github.com/pingcap/tidb-operator/api/v2/core/v1alpha1"
 
@@ -20,7 +20,7 @@ var upgradeOrder = []string{common.ComponentPD, common.ComponentTiFlash, common.
 
 // validateVersionSpec checks the requested component versions on their own:
 // each is a semantic version and none is newer than one TiDB upgrades before it.
-func validateVersionSpec(in *corev1alpha1.Instance, spec *corev1alpha1.ProviderSpec) error {
+func validateVersionSpec(in *oecorev1.Instance, spec *oecorev1.ProviderSpec) error {
 	target, err := targetVersions(in, spec)
 	if err != nil {
 		return err
@@ -62,7 +62,7 @@ func validateNoDowngrade(c *controller.Context) error {
 // tiproxyTargetVersion resolves TiProxy's requested version, or "" when it is
 // disabled or unversioned. TiProxy has its own version line, so it is neither
 // ordered against nor compared with the TiDB components.
-func tiproxyTargetVersion(in *corev1alpha1.Instance, spec *corev1alpha1.ProviderSpec) (string, error) {
+func tiproxyTargetVersion(in *oecorev1.Instance, spec *oecorev1.ProviderSpec) (string, error) {
 	comp, ok := enabledTiProxy(in.Spec.Components)
 	if !ok {
 		return "", nil
@@ -77,7 +77,7 @@ func tiproxyTargetVersion(in *corev1alpha1.Instance, spec *corev1alpha1.Provider
 	return bundle[common.ComponentTiProxy], nil
 }
 
-func validateTiProxyNoDowngrade(c *controller.Context, spec *corev1alpha1.ProviderSpec) error {
+func validateTiProxyNoDowngrade(c *controller.Context, spec *oecorev1.ProviderSpec) error {
 	to, err := tiproxyTargetVersion(c.Instance(), spec)
 	if err != nil || to == "" || !semver.IsValid(canonicalVersion(to)) {
 		return err
@@ -100,7 +100,7 @@ func validateTiProxyNoDowngrade(c *controller.Context, spec *corev1alpha1.Provid
 // targetVersions resolves each running component's requested version: an
 // explicit component version wins, otherwise the Instance's version bundle
 // supplies it. A disabled TiFlash has no target.
-func targetVersions(in *corev1alpha1.Instance, spec *corev1alpha1.ProviderSpec) (map[string]string, error) {
+func targetVersions(in *oecorev1.Instance, spec *oecorev1.ProviderSpec) (map[string]string, error) {
 	comps := in.Spec.Components
 	target := make(map[string]string, len(upgradeOrder))
 	var bundleVersions map[string]string
@@ -126,7 +126,7 @@ func targetVersions(in *corev1alpha1.Instance, spec *corev1alpha1.ProviderSpec) 
 	return target, nil
 }
 
-func versionBundleComponents(in *corev1alpha1.Instance, spec *corev1alpha1.ProviderSpec) (map[string]string, error) {
+func versionBundleComponents(in *oecorev1.Instance, spec *oecorev1.ProviderSpec) (map[string]string, error) {
 	if spec == nil {
 		return map[string]string{}, nil
 	}

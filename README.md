@@ -97,7 +97,7 @@ is covered under [Installation](#installation).
 | TLS | ✅ | mTLS between components and TLS for MySQL clients (preferred or required), with certificates from cert-manager, your own CA or the provider (see [Security](#security)) |
 | Root password | ✅ | Generated, or your own from the Secret in `spec.userSecretRef`, applied when the cluster is created (see [Your own root password](#your-own-root-password)) |
 | Connection proxy | ✅ | Optional TiProxy: session balancing and connections that survive TiDB restarts and scaling (see [TiProxy](#tiproxy)) |
-| External access | ✅ | `service.serviceType` `LoadBalancer` or `NodePort` on `tidb` or `tiproxy` (see [External access](#external-access)) |
+| External access | ✅ | `service.type` `LoadBalancer` or `NodePort` on `tidb` or `tiproxy` (see [External access](#external-access)) |
 
 Stateful components (PD, TiKV, TiFlash) additionally report:
 
@@ -313,7 +313,7 @@ kubectl get providers.core.openeverest.io tidb
 Create an instance:
 
 ```yaml
-apiVersion: core.openeverest.io/v1alpha1
+apiVersion: core.openeverest.io/v1
 kind: Instance
 metadata:
   name: my-tidb
@@ -371,7 +371,7 @@ metadata: {name: my-tidb-root-password}
 stringData:
   password: <your password>
 ---
-apiVersion: core.openeverest.io/v1alpha1
+apiVersion: core.openeverest.io/v1
 kind: Instance
 metadata: {name: my-tidb}
 spec:
@@ -415,16 +415,15 @@ spec:
   components:
     tidb:
       service:
-        serviceType: LoadBalancer      # or NodePort; ClusterIP (default) is in-cluster only
+        type: LoadBalancer             # or NodePort; ClusterIP (default) is in-cluster only
         annotations:                   # optional, copied onto the Service (e.g. cloud LB settings)
           service.beta.kubernetes.io/aws-load-balancer-internal: "true"
-        loadBalancerService:
-          sourceRanges: [203.0.113.0/24]   # optional client CIDRs allowed through the LoadBalancer
+        loadBalancerSourceRanges: [203.0.113.0/24]   # optional client CIDRs allowed through the LoadBalancer
 ```
 
 TiDB Operator v2 keeps its own `<instance>-tidb` and `<instance>-tiproxy` Services ClusterIP, so the
 provider adds `<instance>-tidb-external` (or `<instance>-tiproxy-external`) in front of the same
-pods, exposing only the MySQL port (4000, or 6000 for TiProxy). Setting `serviceType` back to
+pods, exposing only the MySQL port (4000, or 6000 for TiProxy). Setting `type` back to
 `ClusterIP`, or turning TiProxy off, removes it.
 
 The connection Secret then reports:
@@ -457,7 +456,7 @@ stringData:
   AWS_ACCESS_KEY_ID: <key id>
   AWS_SECRET_ACCESS_KEY: <secret>
 ---
-apiVersion: backup.openeverest.io/v1alpha1
+apiVersion: backup.openeverest.io/v1
 kind: BackupStorage
 metadata: {name: my-s3}
 spec:
@@ -523,7 +522,7 @@ spec:
       source:
         instanceRef: {name: my-tidb}
         storageRef: {name: my-s3}
-      recoveryTarget: date        # or latest
+      recoveryTarget: Date        # or Latest
       date: "2026-11-04T10:15:00Z"
   backup:
     enabled: true
@@ -809,7 +808,7 @@ spec:
   ca:
     secretName: corp-ca          # tls.crt, tls.key of your CA, in the cert-manager namespace
 ---
-apiVersion: core.openeverest.io/v1alpha1
+apiVersion: core.openeverest.io/v1
 kind: Instance
 metadata:
   name: orders

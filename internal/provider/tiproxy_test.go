@@ -18,8 +18,8 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 
-	corev1alpha1 "github.com/openeverest/openeverest/v2/api/core/v1alpha1"
-	"github.com/openeverest/openeverest/v2/provider-runtime/controller"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
+	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 
 	tidbcorev1 "github.com/pingcap/tidb-operator/api/v2/core/v1alpha1"
 	metav1alpha1 "github.com/pingcap/tidb-operator/api/v2/meta/v1alpha1"
@@ -34,13 +34,13 @@ func TestEnabledTiProxy(t *testing.T) {
 	replicas := func(n int32) *int32 { return &n }
 	tests := []struct {
 		name  string
-		comps map[string]corev1alpha1.ComponentSpec
+		comps map[string]oecorev1.ComponentSpec
 		want  bool
 	}{
-		{"absent", map[string]corev1alpha1.ComponentSpec{}, false},
-		{"zero replicas", map[string]corev1alpha1.ComponentSpec{common.ComponentTiProxy: {Replicas: replicas(0)}}, false},
-		{"replicas left to the default", map[string]corev1alpha1.ComponentSpec{common.ComponentTiProxy: {}}, true},
-		{"explicit replicas", map[string]corev1alpha1.ComponentSpec{common.ComponentTiProxy: {Replicas: replicas(2)}}, true},
+		{"absent", map[string]oecorev1.ComponentSpec{}, false},
+		{"zero replicas", map[string]oecorev1.ComponentSpec{common.ComponentTiProxy: {Replicas: replicas(0)}}, false},
+		{"replicas left to the default", map[string]oecorev1.ComponentSpec{common.ComponentTiProxy: {}}, true},
+		{"explicit replicas", map[string]oecorev1.ComponentSpec{common.ComponentTiProxy: {Replicas: replicas(2)}}, true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -93,7 +93,7 @@ func TestBuildTiProxyGroup(t *testing.T) {
 
 func TestBuildTiProxyGroupDefaultReplicas(t *testing.T) {
 	in := testInstance("8.5.2")
-	in.Spec.Components[common.ComponentTiProxy] = corev1alpha1.ComponentSpec{Type: common.ComponentTiProxy}
+	in.Spec.Components[common.ComponentTiProxy] = oecorev1.ComponentSpec{Type: common.ComponentTiProxy}
 	c := validationContext(t, in)
 
 	g := buildTiProxyGroup(c, in.Spec.Components[common.ComponentTiProxy], "")
@@ -251,15 +251,15 @@ func TestValidateTiDBTiProxyVersion(t *testing.T) {
 	}
 }
 
-func withTiProxy(in *corev1alpha1.Instance, replicas int32, version string) *corev1alpha1.Instance {
-	in.Spec.Components[common.ComponentTiProxy] = corev1alpha1.ComponentSpec{
+func withTiProxy(in *oecorev1.Instance, replicas int32, version string) *oecorev1.Instance {
+	in.Spec.Components[common.ComponentTiProxy] = oecorev1.ComponentSpec{
 		Type: common.ComponentTiProxy, Replicas: &replicas, Version: version,
 	}
 	return in
 }
 
 // testProviderWithTiProxy is testProvider with TiProxy in every version bundle.
-func testProviderWithTiProxy() *corev1alpha1.Provider {
+func testProviderWithTiProxy() *oecorev1.Provider {
 	p := testProvider()
 	for i := range p.Spec.Versions {
 		p.Spec.Versions[i].Components[common.ComponentTiProxy] = testTiProxyVersion
@@ -271,11 +271,11 @@ func ptrTo[T any](v T) *T { return &v }
 
 // tiproxyContext is a context for in with Secrets in the scheme and the given
 // topology parameters (nil for none).
-func tiproxyContext(t *testing.T, in *corev1alpha1.Instance, tls *definition.TLSParameters, objs ...client.Object) (*controller.Context, client.Client) {
+func tiproxyContext(t *testing.T, in *oecorev1.Instance, tls *definition.TLSParameters, objs ...client.Object) (*controller.Context, client.Client) {
 	t.Helper()
 	setTLS(t, in, tls)
 	scheme := runtime.NewScheme()
-	for _, install := range []func(*runtime.Scheme) error{corev1alpha1.AddToScheme, tidbcorev1.Install, corev1.AddToScheme} {
+	for _, install := range []func(*runtime.Scheme) error{oecorev1.AddToScheme, tidbcorev1.Install, corev1.AddToScheme} {
 		if err := install(scheme); err != nil {
 			t.Fatal(err)
 		}
@@ -494,7 +494,7 @@ func TestTiProxyTLSSecretsSelection(t *testing.T) {
 
 func TestTiProxyCertManagerCertificates(t *testing.T) {
 	c, cl := certManagerContext(t, tlsMode(definition.TLSModePrefer), true)
-	c.Instance().Spec.Components[common.ComponentTiProxy] = corev1alpha1.ComponentSpec{Type: common.ComponentTiProxy}
+	c.Instance().Spec.Components[common.ComponentTiProxy] = oecorev1.ComponentSpec{Type: common.ComponentTiProxy}
 	assertError(t, issueTLS(c, testCluster()), "")
 
 	certs := listCertificates(t, cl)
@@ -625,7 +625,7 @@ func TestTiProxyMetricsEndpoints(t *testing.T) {
 
 // renderTiDBConfig runs the steps SyncTiDB takes to render the TiDB group's
 // config against the given existing objects.
-func renderTiDBConfig(t *testing.T, in *corev1alpha1.Instance, objs ...client.Object) string {
+func renderTiDBConfig(t *testing.T, in *oecorev1.Instance, objs ...client.Object) string {
 	t.Helper()
 	c, _ := tiproxyContext(t, in, nil, objs...)
 	had, err := clusterHasSessionTokenSigning(c)
@@ -637,7 +637,7 @@ func renderTiDBConfig(t *testing.T, in *corev1alpha1.Instance, objs ...client.Ob
 	return string(g.Spec.Template.Spec.Config)
 }
 
-func withTiDBConfig(in *corev1alpha1.Instance, cfg string) *corev1alpha1.Instance {
+func withTiDBConfig(in *oecorev1.Instance, cfg string) *oecorev1.Instance {
 	raw, _ := json.Marshal(map[string]string{"config": cfg})
 	comp := in.Spec.Components[common.ComponentTiDB]
 	comp.Parameters = &runtime.RawExtension{Raw: raw}
@@ -657,7 +657,7 @@ func TestTiDBGracefulWait(t *testing.T) {
 	const wait = "graceful-wait-before-shutdown = 15"
 	tests := []struct {
 		name    string
-		in      *corev1alpha1.Instance
+		in      *oecorev1.Instance
 		objs    []client.Object
 		want    string
 		wantNot string
@@ -711,7 +711,7 @@ func TestSyncTiDBSetsGracefulWaitWithTiProxy(t *testing.T) {
 	for _, tiproxy := range []int32{0, 2} {
 		in := withTiProxy(testInstance("8.5.2"), tiproxy, "")
 		scheme := runtime.NewScheme()
-		for _, install := range append([]func(*runtime.Scheme) error{corev1alpha1.AddToScheme, corev1.AddToScheme},
+		for _, install := range append([]func(*runtime.Scheme) error{oecorev1.AddToScheme, corev1.AddToScheme},
 			New().SchemeFuncs...) {
 			if err := install(scheme); err != nil {
 				t.Fatal(err)

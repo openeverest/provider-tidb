@@ -9,7 +9,7 @@ CONTAINER_TOOL ?= docker
 # Ref of openeverest/openeverest to install the OpenEverest CRDs from: the
 # commit go.mod pins (its tag, or the commit of a pseudo-version). Move them
 # together.
-OPENEVEREST_BRANCH ?= v2.0.0-alpha.2
+OPENEVEREST_BRANCH ?= v2.0.0-rc.1
 
 # TiDB Operator (v2) version whose CRDs and image the provider targets.
 OPERATOR_VERSION ?= v2.0.1
@@ -218,7 +218,7 @@ load-openeverest-controller-image: ## Import the OpenEverest controller image in
 install-crds: yq ## Install OpenEverest CRDs (and your operator's CRDs) into the cluster.
 	# Every core CRD, from the same OPENEVEREST_BRANCH the integration tests build the controller from,
 	# so CRDs that core adds, renames or removes don't need listing here.
-	kubectl apply --server-side --force-conflicts -k "https://github.com/openeverest/openeverest/config/crd?ref=$(OPENEVEREST_BRANCH)"
+	kubectl apply --server-side --force-conflicts -k "https://github.com/openeverest/openeverest/api/crds?ref=$(OPENEVEREST_BRANCH)"
 	# TiDB Operator v2 CRDs used by this provider (Cluster + PD/TiKV/TiDB/TiFlash/TiProxy groups and instances).
 	kubectl apply --server-side -f https://raw.githubusercontent.com/pingcap/tidb-operator/$(OPERATOR_VERSION)/manifests/crd/core.pingcap.com_clusters.yaml
 	kubectl apply --server-side -f https://raw.githubusercontent.com/pingcap/tidb-operator/$(OPERATOR_VERSION)/manifests/crd/core.pingcap.com_pdgroups.yaml

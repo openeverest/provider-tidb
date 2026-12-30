@@ -18,9 +18,9 @@ import (
 
 	cmapi "github.com/cert-manager/cert-manager/pkg/apis/certmanager/v1"
 
-	"github.com/openeverest/openeverest/v2/provider-runtime/controller"
+	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 
-	backupv1alpha1 "github.com/openeverest/openeverest/v2/api/backup/v1alpha1"
+	backupv1 "github.com/openeverest/openeverest/api/v2/backup/v1"
 
 	tidbbrv1 "github.com/pingcap/tidb-operator/api/v2/br/v1alpha1"
 	tidbcorev1 "github.com/pingcap/tidb-operator/api/v2/core/v1alpha1"
@@ -79,7 +79,7 @@ func New() *Provider {
 				controller.WatchExternal(&tidbcorev1.TiFlash{}, handler.EnqueueRequestsFromMapFunc(instanceForCluster)),
 				controller.WatchExternal(&tidbcorev1.TiProxy{}, handler.EnqueueRequestsFromMapFunc(instanceForCluster)),
 				// Re-reconcile an Instance when its seeding Restore (.spec.dataSource) changes.
-				controller.WatchExternal(&backupv1alpha1.Restore{}, handler.EnqueueRequestsFromMapFunc(instanceForRestore)),
+				controller.WatchExternal(&backupv1.Restore{}, handler.EnqueueRequestsFromMapFunc(instanceForRestore)),
 				// The log backup's checkpoint and the full backups it covers make up the restorable window.
 				controller.WatchExternal(&tidbbrv1.Backup{}, handler.EnqueueRequestsFromMapFunc(instanceForBRBackup)),
 			},
@@ -106,7 +106,7 @@ func instanceForBRBackup(_ context.Context, obj client.Object) []reconcile.Reque
 // instanceForRestore maps a Restore CR to the Instance it targets, so the
 // Instance re-reconciles when its .spec.dataSource seeding restore progresses.
 func instanceForRestore(_ context.Context, obj client.Object) []reconcile.Request {
-	restore, ok := obj.(*backupv1alpha1.Restore)
+	restore, ok := obj.(*backupv1.Restore)
 	if !ok || restore.Spec.InstanceRef.Name == "" {
 		return nil
 	}
