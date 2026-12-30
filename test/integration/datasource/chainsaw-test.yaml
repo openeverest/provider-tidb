@@ -53,7 +53,7 @@ spec:
         # The source backup must be Succeeded before it can seed a clone.
         - assert:
             resource:
-              apiVersion: backup.openeverest.io/v1alpha1
+              apiVersion: backup.openeverest.io/v1
               kind: Backup
               metadata:
                 name: src-backup

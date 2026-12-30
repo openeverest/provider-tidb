@@ -13,7 +13,7 @@ data:
   AWS_ACCESS_KEY_ID: bWluaW9hZG1pbg==
   AWS_SECRET_ACCESS_KEY: bWluaW9hZG1pbg==
 ---
-apiVersion: backup.openeverest.io/v1alpha1
+apiVersion: backup.openeverest.io/v1
 kind: BackupStorage
 metadata:
   name: minio-s3

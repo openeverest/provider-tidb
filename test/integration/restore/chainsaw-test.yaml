@@ -70,11 +70,11 @@ spec:
       try:
         - delete:
             ref:
-              apiVersion: backup.openeverest.io/v1alpha1
+              apiVersion: backup.openeverest.io/v1
               kind: Restore
               name: test-restore
         - delete:
             ref:
-              apiVersion: backup.openeverest.io/v1alpha1
+              apiVersion: backup.openeverest.io/v1
               kind: Backup
               name: test-backup

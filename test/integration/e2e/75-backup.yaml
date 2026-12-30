@@ -1,6 +1,6 @@
 # A second backup, taken with the default deletionPolicy (Delete) and switched
 # to Retain afterwards: deleting it must keep its data.
-apiVersion: backup.openeverest.io/v1alpha1
+apiVersion: backup.openeverest.io/v1
 kind: Backup
 metadata:
   name: e2e-retained

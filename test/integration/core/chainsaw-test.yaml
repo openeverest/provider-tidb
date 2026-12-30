@@ -309,11 +309,11 @@ spec:
             file: 30-assert.yaml
         - delete:
             ref:
-              apiVersion: core.openeverest.io/v1alpha1
+              apiVersion: core.openeverest.io/v1
               kind: Instance
               name: cm-instance
         - wait:
-            apiVersion: core.openeverest.io/v1alpha1
+            apiVersion: core.openeverest.io/v1
             kind: Instance
             name: cm-instance
             for:
@@ -336,11 +336,11 @@ spec:
             file: 31-error.yaml
         - delete:
             ref:
-              apiVersion: core.openeverest.io/v1alpha1
+              apiVersion: core.openeverest.io/v1
               kind: Instance
               name: root-instance
         - wait:
-            apiVersion: core.openeverest.io/v1alpha1
+            apiVersion: core.openeverest.io/v1
             kind: Instance
             name: root-instance
             for:
@@ -352,11 +352,11 @@ spec:
       try:
         - delete:
             ref:
-              apiVersion: core.openeverest.io/v1alpha1
+              apiVersion: core.openeverest.io/v1
               kind: Instance
               name: test-instance
         - wait:
-            apiVersion: core.openeverest.io/v1alpha1
+            apiVersion: core.openeverest.io/v1
             kind: Instance
             name: test-instance
             for:

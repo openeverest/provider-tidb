@@ -7,7 +7,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	corev1alpha1 "github.com/openeverest/openeverest/api/v2/core/v1alpha1"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
 
 	tidbcorev1 "github.com/pingcap/tidb-operator/api/v2/core/v1alpha1"
 
@@ -16,13 +16,13 @@ import (
 
 func TestCheckNoShrink(t *testing.T) {
 	current := []tidbcorev1.Volume{{Name: dataVolumeName, Storage: resource.MustParse("20Gi")}}
-	storage := func(size string) *corev1alpha1.Storage {
-		return &corev1alpha1.Storage{Size: resource.MustParse(size)}
+	storage := func(size string) *oecorev1.Storage {
+		return &oecorev1.Storage{Size: resource.MustParse(size)}
 	}
 	tests := []struct {
 		name      string
 		current   []tidbcorev1.Volume
-		requested *corev1alpha1.Storage
+		requested *oecorev1.Storage
 		wantErr   string
 	}{
 		{"expand", current, storage("50Gi"), ""},
@@ -67,9 +67,9 @@ func TestValidateTiDBStorageChanges(t *testing.T) {
 	}
 }
 
-func setStorage(in *corev1alpha1.Instance, component, size string) {
+func setStorage(in *oecorev1.Instance, component, size string) {
 	comp := in.Spec.Components[component]
-	comp.Storage = &corev1alpha1.Storage{Size: resource.MustParse(size)}
+	comp.Storage = &oecorev1.Storage{Size: resource.MustParse(size)}
 	in.Spec.Components[component] = comp
 }
 
@@ -77,9 +77,9 @@ func groupsWithStorage(pdSize, tikvSize string) []client.Object {
 	meta := metav1.ObjectMeta{Name: "orders", Namespace: testNamespace}
 	pd := &tidbcorev1.PDGroup{ObjectMeta: meta}
 	pd.Spec.Template.Spec.Version = testVersion
-	pd.Spec.Template.Spec.Volumes = []tidbcorev1.Volume{dataVolume(&corev1alpha1.Storage{Size: resource.MustParse(pdSize)}, tidbcorev1.VolumeMountTypePDData)}
+	pd.Spec.Template.Spec.Volumes = []tidbcorev1.Volume{dataVolume(&oecorev1.Storage{Size: resource.MustParse(pdSize)}, tidbcorev1.VolumeMountTypePDData)}
 	tikv := &tidbcorev1.TiKVGroup{ObjectMeta: meta}
 	tikv.Spec.Template.Spec.Version = testVersion
-	tikv.Spec.Template.Spec.Volumes = []tidbcorev1.Volume{dataVolume(&corev1alpha1.Storage{Size: resource.MustParse(tikvSize)}, tidbcorev1.VolumeMountTypeTiKVData)}
+	tikv.Spec.Template.Spec.Volumes = []tidbcorev1.Volume{dataVolume(&oecorev1.Storage{Size: resource.MustParse(tikvSize)}, tidbcorev1.VolumeMountTypeTiKVData)}
 	return []client.Object{pd, tikv}
 }

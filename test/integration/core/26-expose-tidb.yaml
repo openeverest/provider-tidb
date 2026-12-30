@@ -1,5 +1,5 @@
 # Exposing TiDB's SQL port outside the cluster through a LoadBalancer.
-apiVersion: core.openeverest.io/v1alpha1
+apiVersion: core.openeverest.io/v1
 kind: Instance
 metadata:
   name: test-instance

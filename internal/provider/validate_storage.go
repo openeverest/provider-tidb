@@ -3,7 +3,7 @@ package provider
 import (
 	"fmt"
 
-	corev1alpha1 "github.com/openeverest/openeverest/api/v2/core/v1alpha1"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
 	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 
 	tidbcorev1 "github.com/pingcap/tidb-operator/api/v2/core/v1alpha1"
@@ -49,7 +49,7 @@ func validateStorage(c *controller.Context) error {
 	return nil
 }
 
-func checkNoShrink(component string, current []tidbcorev1.Volume, requested *corev1alpha1.Storage) error {
+func checkNoShrink(component string, current []tidbcorev1.Volume, requested *oecorev1.Storage) error {
 	desired := dataVolumeSize(requested)
 	for _, v := range current {
 		if v.Name == dataVolumeName && desired.Cmp(v.Storage) < 0 {

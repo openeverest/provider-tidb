@@ -18,8 +18,8 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 	"sigs.k8s.io/structured-merge-diff/v6/value"
 
-	commonv1alpha1 "github.com/openeverest/openeverest/api/v2/common/v1alpha1"
-	corev1alpha1 "github.com/openeverest/openeverest/api/v2/core/v1alpha1"
+	commonv1 "github.com/openeverest/openeverest/api/v2/common/v1"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
 	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 
 	tidbcorev1 "github.com/pingcap/tidb-operator/api/v2/core/v1alpha1"
@@ -161,7 +161,7 @@ func SyncTiDB(c *controller.Context) error {
 
 // syncTiFlash applies the TiFlash group while TiFlash is enabled and deletes it
 // once disabled; the operator offlines each TiFlash store before removing it.
-func syncTiFlash(c *controller.Context, providerSpec *corev1alpha1.ProviderSpec, owner *tidbcorev1.Cluster) error {
+func syncTiFlash(c *controller.Context, providerSpec *oecorev1.ProviderSpec, owner *tidbcorev1.Cluster) error {
 	if tiflash, ok := enabledTiFlash(c.Instance().Spec.Components); ok {
 		return applyOwnedByCluster(c, owner, buildTiFlashGroup(c, tiflash, resolveImage(providerSpec, common.ComponentTiFlash, tiflash)))
 	}
@@ -178,17 +178,17 @@ func syncTiFlash(c *controller.Context, providerSpec *corev1alpha1.ProviderSpec,
 
 // enabledTiFlash returns the TiFlash component when the Instance runs it: the
 // component is present and does not ask for zero replicas.
-func enabledTiFlash(comps map[string]corev1alpha1.ComponentSpec) (corev1alpha1.ComponentSpec, bool) {
+func enabledTiFlash(comps map[string]oecorev1.ComponentSpec) (oecorev1.ComponentSpec, bool) {
 	comp, ok := comps[common.ComponentTiFlash]
 	if !ok || (comp.Replicas != nil && *comp.Replicas == 0) {
-		return corev1alpha1.ComponentSpec{}, false
+		return oecorev1.ComponentSpec{}, false
 	}
 	return comp, true
 }
 
 // syncTiProxy applies the TiProxy group while TiProxy is enabled and deletes it
 // once disabled.
-func syncTiProxy(c *controller.Context, providerSpec *corev1alpha1.ProviderSpec, owner *tidbcorev1.Cluster) error {
+func syncTiProxy(c *controller.Context, providerSpec *oecorev1.ProviderSpec, owner *tidbcorev1.Cluster) error {
 	if tiproxy, ok := enabledTiProxy(c.Instance().Spec.Components); ok {
 		return applyOwnedByCluster(c, owner, buildTiProxyGroup(c, tiproxy, resolveImage(providerSpec, common.ComponentTiProxy, tiproxy)))
 	}
@@ -205,10 +205,10 @@ func syncTiProxy(c *controller.Context, providerSpec *corev1alpha1.ProviderSpec,
 
 // enabledTiProxy returns the TiProxy component when the Instance runs it: the
 // component is present and does not ask for zero replicas.
-func enabledTiProxy(comps map[string]corev1alpha1.ComponentSpec) (corev1alpha1.ComponentSpec, bool) {
+func enabledTiProxy(comps map[string]oecorev1.ComponentSpec) (oecorev1.ComponentSpec, bool) {
 	comp, ok := comps[common.ComponentTiProxy]
 	if !ok || (comp.Replicas != nil && *comp.Replicas == 0) {
-		return corev1alpha1.ComponentSpec{}, false
+		return oecorev1.ComponentSpec{}, false
 	}
 	return comp, true
 }
@@ -359,7 +359,7 @@ func reconcileDataSource(c *controller.Context) error {
 		c.SetDataSourceStatus(controller.DataSourceStatus{
 			Done:    false,
 			State:   controller.DataSourceStateWaiting,
-			Reason:  corev1alpha1.ReasonDataSourceWaitingForCluster,
+			Reason:  oecorev1.ReasonDataSourceWaitingForCluster,
 			Message: "Waiting for the TiDB cluster to be ready before restoring",
 		})
 		return nil
@@ -439,7 +439,7 @@ func buildCluster(c *controller.Context) (*tidbcorev1.Cluster, error) {
 	return cluster, nil
 }
 
-func buildPDGroup(c *controller.Context, comp corev1alpha1.ComponentSpec, image string) *tidbcorev1.PDGroup {
+func buildPDGroup(c *controller.Context, comp oecorev1.ComponentSpec, image string) *tidbcorev1.PDGroup {
 	tmpl := tidbcorev1.PDTemplateSpec{
 		Version:   comp.Version,
 		Resources: toResources(comp.Resources),
@@ -462,7 +462,7 @@ func buildPDGroup(c *controller.Context, comp corev1alpha1.ComponentSpec, image 
 	}
 }
 
-func buildTiKVGroup(c *controller.Context, comp corev1alpha1.ComponentSpec, image string) *tidbcorev1.TiKVGroup {
+func buildTiKVGroup(c *controller.Context, comp oecorev1.ComponentSpec, image string) *tidbcorev1.TiKVGroup {
 	tmpl := tidbcorev1.TiKVTemplateSpec{
 		Version:   comp.Version,
 		Resources: toResources(comp.Resources),
@@ -489,7 +489,7 @@ func buildTiKVGroup(c *controller.Context, comp corev1alpha1.ComponentSpec, imag
 	}
 }
 
-func buildTiDBGroup(c *controller.Context, comp corev1alpha1.ComponentSpec, image string) *tidbcorev1.TiDBGroup {
+func buildTiDBGroup(c *controller.Context, comp oecorev1.ComponentSpec, image string) *tidbcorev1.TiDBGroup {
 	// TiDB is stateless: no data volume.
 	tmpl := tidbcorev1.TiDBTemplateSpec{
 		Version:   comp.Version,
@@ -515,7 +515,7 @@ func buildTiDBGroup(c *controller.Context, comp corev1alpha1.ComponentSpec, imag
 	}
 }
 
-func buildTiFlashGroup(c *controller.Context, comp corev1alpha1.ComponentSpec, image string) *tidbcorev1.TiFlashGroup {
+func buildTiFlashGroup(c *controller.Context, comp oecorev1.ComponentSpec, image string) *tidbcorev1.TiFlashGroup {
 	tmpl := tidbcorev1.TiFlashTemplateSpec{
 		Version:   comp.Version,
 		Resources: toResources(comp.Resources),
@@ -538,7 +538,7 @@ func buildTiFlashGroup(c *controller.Context, comp corev1alpha1.ComponentSpec, i
 	}
 }
 
-func buildTiProxyGroup(c *controller.Context, comp corev1alpha1.ComponentSpec, image string) *tidbcorev1.TiProxyGroup {
+func buildTiProxyGroup(c *controller.Context, comp oecorev1.ComponentSpec, image string) *tidbcorev1.TiProxyGroup {
 	// TiProxy is stateless: no data volume.
 	tmpl := tidbcorev1.TiProxyTemplateSpec{
 		Version:   comp.Version,
@@ -577,7 +577,7 @@ func buildTiProxyGroup(c *controller.Context, comp corev1alpha1.ComponentSpec, i
 // policy. The operator copies only its own labels from the group template to
 // the pods, so both go through the pod overlay. Without a policy the pods keep
 // the operator's placement: no affinity and the scheduler's built-in spreading.
-func podOverlay(c *controller.Context, component string, policy *commonv1alpha1.SchedulingPolicy) *tidbcorev1.Overlay {
+func podOverlay(c *controller.Context, component string, policy *commonv1.SchedulingPolicy) *tidbcorev1.Overlay {
 	labels := c.PodLabels(component)
 	pod := &tidbcorev1.PodOverlay{ObjectMeta: tidbcorev1.ObjectMeta{Labels: labels}}
 	if policy == nil {
@@ -604,7 +604,7 @@ func clusterRef(c *controller.Context) tidbcorev1.ClusterReference {
 // resolveImage picks the container image for a component: an explicit user
 // override wins, otherwise the provider's version catalog resolves it from the
 // component's version, falling back to the component's default image.
-func resolveImage(spec *corev1alpha1.ProviderSpec, name string, comp corev1alpha1.ComponentSpec) string {
+func resolveImage(spec *oecorev1.ProviderSpec, name string, comp oecorev1.ComponentSpec) string {
 	if comp.Image != "" {
 		return comp.Image
 	}
@@ -617,7 +617,7 @@ func resolveImage(spec *corev1alpha1.ProviderSpec, name string, comp corev1alpha
 }
 
 // componentConfig decodes the inline TOML config from a component's parameters.
-func componentConfig(c *controller.Context, comp corev1alpha1.ComponentSpec) string {
+func componentConfig(c *controller.Context, comp oecorev1.ComponentSpec) string {
 	var params components.PdParameters // all component params share the `config` field
 	if !c.TryDecodeComponentParameters(comp, &params) {
 		return ""
@@ -644,7 +644,7 @@ func toResources(r *corev1.ResourceRequirements) tidbcorev1.ResourceRequirements
 }
 
 // dataVolume builds the required `data` volume for a stateful component.
-func dataVolume(s *corev1alpha1.Storage, mountType tidbcorev1.VolumeMountType) tidbcorev1.Volume {
+func dataVolume(s *oecorev1.Storage, mountType tidbcorev1.VolumeMountType) tidbcorev1.Volume {
 	v := tidbcorev1.Volume{
 		Name:    dataVolumeName,
 		Mounts:  []tidbcorev1.VolumeMount{{Type: mountType}},
@@ -656,7 +656,7 @@ func dataVolume(s *corev1alpha1.Storage, mountType tidbcorev1.VolumeMountType) t
 	return v
 }
 
-func dataVolumeSize(s *corev1alpha1.Storage) resource.Quantity {
+func dataVolumeSize(s *oecorev1.Storage) resource.Quantity {
 	if s == nil || s.Size.IsZero() {
 		return defaultVolumeSize
 	}

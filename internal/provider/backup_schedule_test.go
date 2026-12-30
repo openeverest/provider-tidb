@@ -16,9 +16,9 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
-	backupv1alpha1 "github.com/openeverest/openeverest/api/v2/backup/v1alpha1"
-	commonv1alpha1 "github.com/openeverest/openeverest/api/v2/common/v1alpha1"
-	corev1alpha1 "github.com/openeverest/openeverest/api/v2/core/v1alpha1"
+	backupv1 "github.com/openeverest/openeverest/api/v2/backup/v1"
+	commonv1 "github.com/openeverest/openeverest/api/v2/common/v1"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
 	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 
 	"github.com/openeverest/provider-tidb/internal/common"
@@ -80,18 +80,18 @@ func TestScheduledBackupName(t *testing.T) {
 }
 
 func TestExpiredBackups(t *testing.T) {
-	backups := []backupv1alpha1.Backup{
-		finishedBackup("b6", 1, backupv1alpha1.BackupStateRunning),
-		finishedBackup("b5", 2, backupv1alpha1.BackupStateFailed),
-		finishedBackup("b4", 3, backupv1alpha1.BackupStateSucceeded),
-		finishedBackup("b3", 4, backupv1alpha1.BackupStateFailed),
-		finishedBackup("b2", 5, backupv1alpha1.BackupStateSucceeded),
-		finishedBackup("b1", 6, backupv1alpha1.BackupStateSucceeded),
+	backups := []backupv1.Backup{
+		finishedBackup("b6", 1, backupv1.BackupStateRunning),
+		finishedBackup("b5", 2, backupv1.BackupStateFailed),
+		finishedBackup("b4", 3, backupv1.BackupStateSucceeded),
+		finishedBackup("b3", 4, backupv1.BackupStateFailed),
+		finishedBackup("b2", 5, backupv1.BackupStateSucceeded),
+		finishedBackup("b1", 6, backupv1.BackupStateSucceeded),
 	}
 	tests := []struct {
 		name      string
-		backups   []backupv1alpha1.Backup
-		retention *corev1alpha1.BackupScheduleRetention
+		backups   []backupv1.Backup
+		retention *oecorev1.BackupScheduleRetention
 		want      []string
 		wantErr   string
 	}{
@@ -102,10 +102,10 @@ func TestExpiredBackups(t *testing.T) {
 		{"time expires backups older than the window", backups, timeRetention("3d"), []string{"b3", "b2", "b1"}, ""},
 		{
 			"time keeps the newest success even when expired",
-			[]backupv1alpha1.Backup{
-				finishedBackup("new-failed", 1, backupv1alpha1.BackupStateFailed),
-				finishedBackup("old-ok", 30, backupv1alpha1.BackupStateSucceeded),
-				finishedBackup("older-ok", 31, backupv1alpha1.BackupStateSucceeded),
+			[]backupv1.Backup{
+				finishedBackup("new-failed", 1, backupv1.BackupStateFailed),
+				finishedBackup("old-ok", 30, backupv1.BackupStateSucceeded),
+				finishedBackup("older-ok", 31, backupv1.BackupStateSucceeded),
 			},
 			timeRetention("1w"),
 			[]string{"older-ok"},
@@ -133,8 +133,8 @@ func TestRetentionCutoffMonths(t *testing.T) {
 }
 
 func TestValidateBackupSchedules(t *testing.T) {
-	spec := scheduledBackupSpec(corev1alpha1.InstanceBackupSchedule{Name: "ok", Cron: "@daily"},
-		corev1alpha1.InstanceBackupSchedule{Name: "broken", Cron: "61 * * * *"})
+	spec := scheduledBackupSpec(oecorev1.InstanceBackupSchedule{Name: "ok", Cron: "@daily"},
+		oecorev1.InstanceBackupSchedule{Name: "broken", Cron: "61 * * * *"})
 	err := validateBackupSchedules(spec)
 	var bce *controller.BackupConfigError
 	if !errors.As(err, &bce) || bce.Reason != reasonScheduleInvalid || !strings.Contains(bce.Message, `schedule "broken"`) {
@@ -146,13 +146,13 @@ func TestValidateBackupSchedules(t *testing.T) {
 }
 
 func TestBackupSchedulerReconcile(t *testing.T) {
-	hourly := corev1alpha1.InstanceBackupSchedule{Name: "hourly", Enabled: true, Cron: "0 * * * *"}
+	hourly := oecorev1.InstanceBackupSchedule{Name: "hourly", Enabled: true, Cron: "0 * * * *"}
 	dueName := "orders-hourly-202610011000"
 
 	tests := []struct {
 		name        string
 		available   bool
-		schedule    corev1alpha1.InstanceBackupSchedule
+		schedule    oecorev1.InstanceBackupSchedule
 		existing    []client.Object
 		wantBackups []string
 		wantRequeue time.Duration
@@ -168,7 +168,7 @@ func TestBackupSchedulerReconcile(t *testing.T) {
 			name:        "slot already taken is not repeated",
 			available:   true,
 			schedule:    hourly,
-			existing:    []client.Object{scheduledBackup(dueName, "hourly", 0, backupv1alpha1.BackupStateRunning)},
+			existing:    []client.Object{scheduledBackup(dueName, "hourly", 0, backupv1.BackupStateRunning)},
 			wantBackups: []string{dueName},
 			wantRequeue: 57 * time.Minute,
 		},
@@ -181,25 +181,25 @@ func TestBackupSchedulerReconcile(t *testing.T) {
 			name:        "held while the previous run is in progress",
 			available:   true,
 			schedule:    hourly,
-			existing:    []client.Object{scheduledBackup("orders-hourly-202610010900", "hourly", 1, backupv1alpha1.BackupStateRunning)},
+			existing:    []client.Object{scheduledBackup("orders-hourly-202610010900", "hourly", 1, backupv1.BackupStateRunning)},
 			wantBackups: []string{"orders-hourly-202610010900"},
 			wantRequeue: scheduleRetryInterval,
 		},
 		{
 			name:      "disabled schedule does nothing",
 			available: true,
-			schedule:  corev1alpha1.InstanceBackupSchedule{Name: "hourly", Cron: "0 * * * *"},
+			schedule:  oecorev1.InstanceBackupSchedule{Name: "hourly", Cron: "0 * * * *"},
 		},
 		{
 			name:      "retention prunes older backups of the schedule only",
 			available: true,
-			schedule: corev1alpha1.InstanceBackupSchedule{
+			schedule: oecorev1.InstanceBackupSchedule{
 				Name: "hourly", Enabled: true, Cron: "0 * * * *", Retention: countRetention(1),
 			},
 			existing: []client.Object{
-				scheduledBackup(dueName, "hourly", 0, backupv1alpha1.BackupStateSucceeded),
-				scheduledBackup("orders-hourly-202610010900", "hourly", 1, backupv1alpha1.BackupStateSucceeded),
-				scheduledBackup("on-demand", "", 2, backupv1alpha1.BackupStateSucceeded),
+				scheduledBackup(dueName, "hourly", 0, backupv1.BackupStateSucceeded),
+				scheduledBackup("orders-hourly-202610010900", "hourly", 1, backupv1.BackupStateSucceeded),
+				scheduledBackup("on-demand", "", 2, backupv1.BackupStateSucceeded),
 			},
 			wantBackups: []string{"on-demand", dueName},
 			wantRequeue: 57 * time.Minute,
@@ -220,7 +220,7 @@ func TestBackupSchedulerReconcile(t *testing.T) {
 				t.Fatalf("RequeueAfter = %v, want %v", res.RequeueAfter, tt.wantRequeue)
 			}
 
-			list := &backupv1alpha1.BackupList{}
+			list := &backupv1.BackupList{}
 			assertError(t, cl.List(context.Background(), list, client.InNamespace(testNamespace)), "")
 			var got []string
 			for _, b := range list.Items {
@@ -236,7 +236,7 @@ func TestBackupSchedulerReconcile(t *testing.T) {
 func TestBackupSchedulerCreatesBackupFromSchedule(t *testing.T) {
 	in := testInstance("8.5.2")
 	in.Spec.ProviderRef.Name = common.ProviderName
-	in.Spec.Backup = scheduledBackupSpec(corev1alpha1.InstanceBackupSchedule{
+	in.Spec.Backup = scheduledBackupSpec(oecorev1.InstanceBackupSchedule{
 		Name: "hourly", Enabled: true, Cron: "0 * * * *",
 		Parameters: &runtime.RawExtension{Raw: []byte(`{"k":"v"}`)},
 	})
@@ -246,7 +246,7 @@ func TestBackupSchedulerCreatesBackupFromSchedule(t *testing.T) {
 	_, err := s.Reconcile(context.Background(), reconcile.Request{NamespacedName: types.NamespacedName{Namespace: testNamespace, Name: in.Name}})
 	assertError(t, err, "")
 
-	b := &backupv1alpha1.Backup{}
+	b := &backupv1.Backup{}
 	assertError(t, cl.Get(context.Background(), types.NamespacedName{Namespace: testNamespace, Name: "orders-hourly-202610011000"}, b), "")
 	if b.Spec.Origin.InstanceRef == nil || b.Spec.Origin.InstanceRef.Name != "orders" ||
 		b.Spec.ClassRef.Name != "br" || b.Spec.StorageRef.Name != "s3-store" ||
@@ -255,12 +255,12 @@ func TestBackupSchedulerCreatesBackupFromSchedule(t *testing.T) {
 	}
 }
 
-func scheduledBackupSpec(schedules ...corev1alpha1.InstanceBackupSchedule) *corev1alpha1.InstanceBackupSpec {
-	return &corev1alpha1.InstanceBackupSpec{
+func scheduledBackupSpec(schedules ...oecorev1.InstanceBackupSchedule) *oecorev1.InstanceBackupSpec {
+	return &oecorev1.InstanceBackupSpec{
 		Enabled:  true,
-		ClassRef: commonv1alpha1.ObjectRef{Name: "br"},
-		Storages: []corev1alpha1.InstanceBackupStorage{{
-			StorageRef: commonv1alpha1.ObjectRef{Name: "s3-store"},
+		ClassRef: commonv1.ObjectRef{Name: "br"},
+		Storages: []oecorev1.InstanceBackupStorage{{
+			StorageRef: commonv1.ObjectRef{Name: "s3-store"},
 			Schedules:  schedules,
 		}},
 	}
@@ -269,14 +269,14 @@ func scheduledBackupSpec(schedules ...corev1alpha1.InstanceBackupSchedule) *core
 func schedulerClient(t *testing.T, objs ...client.Object) client.Client {
 	t.Helper()
 	scheme := runtime.NewScheme()
-	for _, install := range []func(*runtime.Scheme) error{corev1alpha1.AddToScheme, backupv1alpha1.AddToScheme} {
+	for _, install := range []func(*runtime.Scheme) error{oecorev1.AddToScheme, backupv1.AddToScheme} {
 		if err := install(scheme); err != nil {
 			t.Fatalf("building scheme: %v", err)
 		}
 	}
 	return fake.NewClientBuilder().WithScheme(scheme).WithObjects(objs...).
-		WithIndex(&backupv1alpha1.Backup{}, controller.IndexBackupInstanceName, func(obj client.Object) []string {
-			if b, ok := obj.(*backupv1alpha1.Backup); ok && b.Spec.Origin.InstanceRef != nil {
+		WithIndex(&backupv1.Backup{}, controller.IndexBackupInstanceName, func(obj client.Object) []string {
+			if b, ok := obj.(*backupv1.Backup); ok && b.Spec.Origin.InstanceRef != nil {
 				return []string{b.Spec.Origin.InstanceRef.Name}
 			}
 			return nil
@@ -284,39 +284,39 @@ func schedulerClient(t *testing.T, objs ...client.Object) client.Client {
 }
 
 // scheduledBackup builds a Backup of the "orders" Instance created ageHours before scheduleNow.
-func scheduledBackup(name, schedule string, ageHours int, state backupv1alpha1.BackupState) *backupv1alpha1.Backup {
+func scheduledBackup(name, schedule string, ageHours int, state backupv1.BackupState) *backupv1.Backup {
 	b := finishedBackup(name, 0, state)
 	b.Namespace = testNamespace
 	b.CreationTimestamp = metav1.NewTime(scheduleNow.Add(-time.Duration(ageHours) * time.Hour))
-	b.Spec = backupv1alpha1.BackupSpec{
-		Origin: backupv1alpha1.BackupOrigin{
-			Type:        backupv1alpha1.BackupOriginTypeInstance,
-			InstanceRef: &commonv1alpha1.ObjectRef{Name: "orders"},
+	b.Spec = backupv1.BackupSpec{
+		Origin: backupv1.BackupOrigin{
+			Type:        backupv1.BackupOriginTypeInstance,
+			InstanceRef: &commonv1.ObjectRef{Name: "orders"},
 		},
-		ClassRef:     commonv1alpha1.ObjectRef{Name: "br"},
-		StorageRef:   commonv1alpha1.ObjectRef{Name: "s3-store"},
+		ClassRef:     commonv1.ObjectRef{Name: "br"},
+		StorageRef:   commonv1.ObjectRef{Name: "s3-store"},
 		ScheduleName: schedule,
 	}
 	return &b
 }
 
 // finishedBackup builds a Backup created ageDays before scheduleNow.
-func finishedBackup(name string, ageDays int, state backupv1alpha1.BackupState) backupv1alpha1.Backup {
-	return backupv1alpha1.Backup{
+func finishedBackup(name string, ageDays int, state backupv1.BackupState) backupv1.Backup {
+	return backupv1.Backup{
 		ObjectMeta: metav1.ObjectMeta{Name: name, CreationTimestamp: metav1.NewTime(scheduleNow.AddDate(0, 0, -ageDays))},
-		Status:     backupv1alpha1.BackupStatus{State: state},
+		Status:     backupv1.BackupStatus{State: state},
 	}
 }
 
-func countRetention(n int32) *corev1alpha1.BackupScheduleRetention {
-	return &corev1alpha1.BackupScheduleRetention{Type: corev1alpha1.BackupScheduleRetentionTypeCount, Count: &n}
+func countRetention(n int32) *oecorev1.BackupScheduleRetention {
+	return &oecorev1.BackupScheduleRetention{Type: oecorev1.BackupScheduleRetentionTypeCount, Count: &n}
 }
 
-func timeRetention(d string) *corev1alpha1.BackupScheduleRetention {
-	return &corev1alpha1.BackupScheduleRetention{Type: corev1alpha1.BackupScheduleRetentionTypeTime, Duration: d}
+func timeRetention(d string) *oecorev1.BackupScheduleRetention {
+	return &oecorev1.BackupScheduleRetention{Type: oecorev1.BackupScheduleRetentionTypeTime, Duration: d}
 }
 
-func backupNames(backups []*backupv1alpha1.Backup) []string {
+func backupNames(backups []*backupv1.Backup) []string {
 	var names []string
 	for _, b := range backups {
 		names = append(names, b.Name)
@@ -325,12 +325,12 @@ func backupNames(backups []*backupv1alpha1.Backup) []string {
 }
 
 // setAvailable sets the Instance's Available condition the runtime writes.
-func setAvailable(in *corev1alpha1.Instance, available bool) {
+func setAvailable(in *oecorev1.Instance, available bool) {
 	status := metav1.ConditionFalse
 	if available {
 		status = metav1.ConditionTrue
 	}
 	meta.SetStatusCondition(&in.Status.Conditions, metav1.Condition{
-		Type: corev1alpha1.ConditionAvailable, Status: status, Reason: "Test",
+		Type: oecorev1.ConditionAvailable, Status: status, Reason: "Test",
 	})
 }

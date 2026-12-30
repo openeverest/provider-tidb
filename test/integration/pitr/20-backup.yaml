@@ -1,6 +1,6 @@
 # The full backup a point-in-time restore starts from: taken after the log
 # backup started, to the storage it writes to.
-apiVersion: backup.openeverest.io/v1alpha1
+apiVersion: backup.openeverest.io/v1
 kind: Backup
 metadata:
   name: pitr-base

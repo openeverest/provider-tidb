@@ -9,7 +9,7 @@ import (
 	"k8s.io/apimachinery/pkg/util/intstr"
 	"k8s.io/apimachinery/pkg/util/validation/field"
 
-	corev1alpha1 "github.com/openeverest/openeverest/api/v2/core/v1alpha1"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
 	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 
 	tidbcorev1 "github.com/pingcap/tidb-operator/api/v2/core/v1alpha1"
@@ -55,7 +55,7 @@ func endpointOf(component string) sqlEndpoint {
 
 // clientEndpoint is the SQL component clients connect to: TiProxy while it
 // runs, otherwise TiDB.
-func clientEndpoint(comps map[string]corev1alpha1.ComponentSpec) sqlEndpoint {
+func clientEndpoint(comps map[string]oecorev1.ComponentSpec) sqlEndpoint {
 	if _, ok := enabledTiProxy(comps); ok {
 		return endpointOf(common.ComponentTiProxy)
 	}
@@ -77,7 +77,7 @@ func externalServiceName(instance, component string) string {
 
 // exposed reports whether the service asks for access from outside the
 // cluster. Validate admits only LoadBalancer and NodePort besides ClusterIP.
-func exposed(svc *corev1alpha1.Service) bool {
+func exposed(svc *oecorev1.Service) bool {
 	return svc != nil && svc.Type != "" && svc.Type != corev1.ServiceTypeClusterIP
 }
 
@@ -128,7 +128,7 @@ func syncExternalServices(c *controller.Context) (pending bool, err error) {
 // buildExternalService exposes only the MySQL client port: the status and API
 // ports stay in-cluster. The Service is owned by the Instance (c.Apply), so it
 // is garbage-collected with it.
-func buildExternalService(c *controller.Context, e sqlEndpoint, spec *corev1alpha1.Service) *corev1.Service {
+func buildExternalService(c *controller.Context, e sqlEndpoint, spec *oecorev1.Service) *corev1.Service {
 	meta := c.ObjectMeta(externalServiceName(c.Name(), e.component))
 	meta.Annotations = spec.Annotations
 	svc := &corev1.Service{
@@ -210,7 +210,7 @@ func loadBalancerAddress(svc *corev1.Service) string {
 
 // validateServices rejects service types the SQL components cannot be exposed
 // with, and warns when TiDB is exposed while clients are pointed at TiProxy.
-func validateServices(comps map[string]corev1alpha1.ComponentSpec) (field.ErrorList, []string) {
+func validateServices(comps map[string]oecorev1.ComponentSpec) (field.ErrorList, []string) {
 	var errs field.ErrorList
 	for _, component := range exposedComponents {
 		svc := comps[component].Service

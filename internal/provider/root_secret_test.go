@@ -8,16 +8,16 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	backupv1alpha1 "github.com/openeverest/openeverest/api/v2/backup/v1alpha1"
-	commonv1alpha1 "github.com/openeverest/openeverest/api/v2/common/v1alpha1"
+	backupv1 "github.com/openeverest/openeverest/api/v2/backup/v1"
+	commonv1 "github.com/openeverest/openeverest/api/v2/common/v1"
 	"github.com/openeverest/openeverest/api/v2/contract"
-	corev1alpha1 "github.com/openeverest/openeverest/api/v2/core/v1alpha1"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
 	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 )
 
-func userRootSecretInstance() *corev1alpha1.Instance {
+func userRootSecretInstance() *oecorev1.Instance {
 	in := testInstance("8.5.2")
-	in.Spec.UserSecretRef = &commonv1alpha1.SecretRef{Name: "my-root"}
+	in.Spec.UserSecretRef = &commonv1.SecretRef{Name: "my-root"}
 	return in
 }
 
@@ -65,14 +65,14 @@ func TestValidateUserSecretRef(t *testing.T) {
 	withRef := userRootSecretInstance()
 	withoutRef := testInstance("8.5.2")
 	withDataSource := userRootSecretInstance()
-	withDataSource.Spec.DataSource = &backupv1alpha1.DataSource{
-		Type:   backupv1alpha1.DataSourceTypeBackup,
-		Backup: &backupv1alpha1.DataSourceBackup{BackupRef: commonv1alpha1.ObjectRef{Name: "nightly"}},
+	withDataSource.Spec.DataSource = &backupv1.DataSource{
+		Type:   backupv1.DataSourceTypeBackup,
+		Backup: &backupv1.DataSourceBackup{BackupRef: commonv1.ObjectRef{Name: "nightly"}},
 	}
 
 	for _, tc := range []struct {
 		name     string
-		in, old  *corev1alpha1.Instance
+		in, old  *oecorev1.Instance
 		wantErrs string
 	}{
 		{"set on create", withRef, nil, ""},
@@ -103,7 +103,7 @@ func TestValidateRootSecret(t *testing.T) {
 		return s
 	}
 	provider := testProvider()
-	provider.Spec.Secrets = map[string]corev1alpha1.SecretDefinition{rootSecretDefinition: {Type: corev1.SecretTypeOpaque}}
+	provider.Spec.Secrets = map[string]oecorev1.SecretDefinition{rootSecretDefinition: {Type: corev1.SecretTypeOpaque}}
 
 	for _, tc := range []struct {
 		name    string

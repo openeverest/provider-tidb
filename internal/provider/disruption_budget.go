@@ -8,7 +8,7 @@ import (
 	"k8s.io/apimachinery/pkg/util/intstr"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	corev1alpha1 "github.com/openeverest/openeverest/api/v2/core/v1alpha1"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
 	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 
 	tidbcorev1 "github.com/pingcap/tidb-operator/api/v2/core/v1alpha1"
@@ -20,7 +20,7 @@ const disruptionBudgetSuffix = "-pdb"
 
 type componentReplicas struct {
 	name     string
-	spec     corev1alpha1.ComponentSpec
+	spec     oecorev1.ComponentSpec
 	fallback int32
 	enabled  bool
 }

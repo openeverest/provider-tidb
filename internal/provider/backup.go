@@ -14,8 +14,8 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 
-	backupv1alpha1 "github.com/openeverest/openeverest/api/v2/backup/v1alpha1"
-	commonv1alpha1 "github.com/openeverest/openeverest/api/v2/common/v1alpha1"
+	backupv1 "github.com/openeverest/openeverest/api/v2/backup/v1"
+	commonv1 "github.com/openeverest/openeverest/api/v2/common/v1"
 	"github.com/openeverest/openeverest/api/v2/contract/referents"
 	s3class "github.com/openeverest/openeverest/backupstorageclasses/v2/s3"
 	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
@@ -74,7 +74,7 @@ type brStorage struct {
 // under prefix in its bucket, reading credentials from the BR-format Secret
 // secretName. A storage BR cannot use is an error wrapping the runtime's
 // sentinel, for RejectBackupStorage.
-func renderBRStorage(c *controller.Context, bs *backupv1alpha1.BackupStorage, prefix, secretName string) (brStorage, error) {
+func renderBRStorage(c *controller.Context, bs *backupv1.BackupStorage, prefix, secretName string) (brStorage, error) {
 	params, credentials, err := openeverestcompat.BackupStorageS3(c, bs)
 	if err != nil {
 		return brStorage{}, err
@@ -108,7 +108,7 @@ func isAPIError(err error) bool {
 
 // backupDir is the folder of backup's snapshot in its storage: a folder named
 // after the backup under the path the runtime recorded when it started.
-func backupDir(c *controller.Context, backup *backupv1alpha1.Backup, bs *backupv1alpha1.BackupStorage) (string, error) {
+func backupDir(c *controller.Context, backup *backupv1.Backup, bs *backupv1.BackupStorage) (string, error) {
 	location := c.BackupLocation(backup, bs)
 	if location == "" {
 		return "", errBackupLocationUnknown
@@ -122,7 +122,7 @@ func backupDir(c *controller.Context, backup *backupv1alpha1.Backup, bs *backupv
 // sourceBackupDir is where the snapshot of srcBackup is: the folder its BR
 // Backup wrote to while that object exists, which also holds for a backup
 // taken before paths were recorded, otherwise the recorded path.
-func sourceBackupDir(c *controller.Context, srcBackup *backupv1alpha1.Backup, bs *backupv1alpha1.BackupStorage) (string, error) {
+func sourceBackupDir(c *controller.Context, srcBackup *backupv1.Backup, bs *backupv1.BackupStorage) (string, error) {
 	br := &tidbbrv1.Backup{}
 	found, err := c.Exists(br, srcBackup.Name)
 	if err != nil {
@@ -157,7 +157,7 @@ func ensureBRCredentials(c *controller.Context, owner client.Object, name string
 
 // SyncBackup reconciles a Backup CR into a br.pingcap.com Backup (full snapshot)
 // with inlined S3 storage and a BR-format credentials Secret.
-func (p *Provider) SyncBackup(c *controller.Context, backup *backupv1alpha1.Backup) (controller.BackupExecutionStatus, error) {
+func (p *Provider) SyncBackup(c *controller.Context, backup *backupv1.Backup) (controller.BackupExecutionStatus, error) {
 	// The runtime syncs a Backup in every state. Once BR has its job, its
 	// storage stays as created: a backup taken before its path was recorded
 	// keeps its folder, and a later edit of the storage doesn't fail it.
@@ -181,7 +181,7 @@ func (p *Provider) SyncBackup(c *controller.Context, backup *backupv1alpha1.Back
 	if err := c.Get(cluster, c.Name()); err != nil {
 		if apierrors.IsNotFound(err) {
 			return controller.BackupExecutionStatus{
-				State:   backupv1alpha1.BackupStatePending,
+				State:   backupv1.BackupStatePending,
 				Message: "Waiting for TiDB cluster to exist",
 			}, nil
 		}
@@ -195,7 +195,7 @@ func (p *Provider) SyncBackup(c *controller.Context, backup *backupv1alpha1.Back
 	dir, err := backupDir(c, backup, storage)
 	if err != nil {
 		return controller.BackupExecutionStatus{
-			State:   backupv1alpha1.BackupStatePending,
+			State:   backupv1.BackupStatePending,
 			Message: fmt.Sprintf("Waiting for the path of backup storage %q to be recorded", storage.Name),
 		}, nil
 	}
@@ -205,7 +205,7 @@ func (p *Provider) SyncBackup(c *controller.Context, backup *backupv1alpha1.Back
 			return controller.BackupExecutionStatus{}, err
 		}
 		return controller.BackupExecutionStatus{
-			State:   backupv1alpha1.BackupStateFailed,
+			State:   backupv1.BackupStateFailed,
 			Message: fmt.Sprintf("BackupStorage %q cannot be used: %v", storage.Name, err),
 		}, nil
 	}
@@ -250,7 +250,7 @@ func (p *Provider) SyncBackup(c *controller.Context, backup *backupv1alpha1.Back
 //     has removed the snapshot from the storage.
 //   - Retain: the finalizer is released, so the BR Backup goes and the
 //     snapshot stays.
-func (p *Provider) CleanupBackup(c *controller.Context, backup *backupv1alpha1.Backup) (bool, error) {
+func (p *Provider) CleanupBackup(c *controller.Context, backup *backupv1.Backup) (bool, error) {
 	brBackup := &tidbbrv1.Backup{}
 	err := c.Get(brBackup, backup.Name)
 	if apierrors.IsNotFound(err) {
@@ -291,7 +291,7 @@ func (p *Provider) CleanupBackup(c *controller.Context, backup *backupv1alpha1.B
 // operator's finalizer, which the operator adds only on its next pass, so a
 // BR Backup deleted right after the switch still holds for the clean job.
 // Under Retain it drops the finalizer, which the operator would never release.
-func alignCleanPolicy(c *controller.Context, backup *backupv1alpha1.Backup, brBackup *tidbbrv1.Backup) error {
+func alignCleanPolicy(c *controller.Context, backup *backupv1.Backup, brBackup *tidbbrv1.Backup) error {
 	want := cleanPolicyFor(c, backup)
 	switch {
 	case want == tidbbrv1.CleanPolicyTypeRetain:
@@ -323,23 +323,23 @@ func brCleanFailureMessage(b *tidbbrv1.Backup) string {
 // the source backup's data from S3 and applies it to the target cluster. It
 // serves both explicit restores and initial seeding (.spec.dataSource), which
 // the runtime routes through the same Restore CR.
-func (p *Provider) SyncRestore(c *controller.Context, restore *backupv1alpha1.Restore) (controller.RestoreExecutionStatus, error) {
+func (p *Provider) SyncRestore(c *controller.Context, restore *backupv1.Restore) (controller.RestoreExecutionStatus, error) {
 	ds := restore.Spec.DataSource
 	switch {
-	case ds.Type == backupv1alpha1.DataSourceTypePointInTime && ds.PointInTime != nil:
+	case ds.Type == backupv1.DataSourceTypePointInTime && ds.PointInTime != nil:
 		return syncPointInTimeRestore(c, restore)
-	case ds.Type != backupv1alpha1.DataSourceTypeBackup || ds.Backup == nil:
+	case ds.Type != backupv1.DataSourceTypeBackup || ds.Backup == nil:
 		return controller.RestoreExecutionStatus{
-			State:   backupv1alpha1.RestoreStateFailed,
+			State:   backupv1.RestoreStateFailed,
 			Message: fmt.Sprintf("Unsupported data source type %q", ds.Type),
 		}, nil
 	}
 
-	srcBackup := &backupv1alpha1.Backup{}
+	srcBackup := &backupv1.Backup{}
 	if err := c.Get(srcBackup, ds.Backup.BackupRef.Name); err != nil {
 		if apierrors.IsNotFound(err) {
 			return controller.RestoreExecutionStatus{
-				State:   backupv1alpha1.RestoreStateFailed,
+				State:   backupv1.RestoreStateFailed,
 				Message: fmt.Sprintf("source backup %q not found", ds.Backup.BackupRef.Name),
 			}, nil
 		}
@@ -347,13 +347,13 @@ func (p *Provider) SyncRestore(c *controller.Context, restore *backupv1alpha1.Re
 	}
 	if err := referents.ValidateBackupSucceeded(srcBackup); err != nil {
 		return controller.RestoreExecutionStatus{
-			State:   backupv1alpha1.RestoreStatePending,
+			State:   backupv1.RestoreStatePending,
 			Message: "Waiting for source backup to succeed",
 		}, nil
 	}
 	if srcBackup.Spec.Origin.InstanceRef == nil {
 		return controller.RestoreExecutionStatus{
-			State:   backupv1alpha1.RestoreStateFailed,
+			State:   backupv1.RestoreStateFailed,
 			Message: "source backup has no instance origin",
 		}, nil
 	}
@@ -362,7 +362,7 @@ func (p *Provider) SyncRestore(c *controller.Context, restore *backupv1alpha1.Re
 	if err := c.Get(cluster, c.Name()); err != nil {
 		if apierrors.IsNotFound(err) {
 			return controller.RestoreExecutionStatus{
-				State:   backupv1alpha1.RestoreStatePending,
+				State:   backupv1.RestoreStatePending,
 				Message: "Waiting for TiDB cluster to exist",
 			}, nil
 		}
@@ -395,7 +395,7 @@ func (p *Provider) SyncRestore(c *controller.Context, restore *backupv1alpha1.Re
 	}
 	if err != nil {
 		return controller.RestoreExecutionStatus{
-			State:   backupv1alpha1.RestoreStateFailed,
+			State:   backupv1.RestoreStateFailed,
 			Message: fmt.Sprintf("BackupLocationUnknown: backup %q: %v", srcBackup.Name, err),
 		}, nil
 	}
@@ -405,7 +405,7 @@ func (p *Provider) SyncRestore(c *controller.Context, restore *backupv1alpha1.Re
 			return controller.RestoreExecutionStatus{}, err
 		}
 		return controller.RestoreExecutionStatus{
-			State:   backupv1alpha1.RestoreStateFailed,
+			State:   backupv1.RestoreStateFailed,
 			Message: fmt.Sprintf("BackupStorage %q cannot be used: %v", storage.Name, err),
 		}, nil
 	}
@@ -441,10 +441,10 @@ func (p *Provider) SyncRestore(c *controller.Context, restore *backupv1alpha1.Re
 // restoreExecutionStatus reports the BR Restore's progress. Once it succeeded
 // the Instance's root password follows the one srcBackup carries: the restore
 // brought back the source's mysql.user, root password included.
-func restoreExecutionStatus(c *controller.Context, restore *backupv1alpha1.Restore, brRestore *tidbbrv1.Restore,
-	srcBackup *backupv1alpha1.Backup) (controller.RestoreExecutionStatus, error) {
+func restoreExecutionStatus(c *controller.Context, restore *backupv1.Restore, brRestore *tidbbrv1.Restore,
+	srcBackup *backupv1.Backup) (controller.RestoreExecutionStatus, error) {
 	exec := brRestoreExecutionStatus(brRestore)
-	if exec.State != backupv1alpha1.RestoreStateSucceeded {
+	if exec.State != backupv1.RestoreStateSucceeded {
 		return exec, nil
 	}
 	completed := brRestore.Status.TimeCompleted.Time
@@ -463,7 +463,7 @@ func restoreExecutionStatus(c *controller.Context, restore *backupv1alpha1.Resto
 }
 
 // CleanupRestore deletes the BR Restore CR.
-func (p *Provider) CleanupRestore(c *controller.Context, restore *backupv1alpha1.Restore) (bool, error) {
+func (p *Provider) CleanupRestore(c *controller.Context, restore *backupv1.Restore) (bool, error) {
 	brRestore := &tidbbrv1.Restore{}
 	err := c.Get(brRestore, restore.Name)
 	if apierrors.IsNotFound(err) {
@@ -495,7 +495,7 @@ func (p *Provider) RestoreWatches() []controller.WatchConfig {
 }
 
 // cleanPolicyFor is the BR clean policy for backup's deletionPolicy.
-func cleanPolicyFor(c *controller.Context, backup *backupv1alpha1.Backup) tidbbrv1.CleanPolicyType {
+func cleanPolicyFor(c *controller.Context, backup *backupv1.Backup) tidbbrv1.CleanPolicyType {
 	if c.ShouldRetainBackupData(backup) {
 		return tidbbrv1.CleanPolicyTypeRetain
 	}
@@ -505,7 +505,7 @@ func cleanPolicyFor(c *controller.Context, backup *backupv1alpha1.Backup) tidbbr
 // brBackupExecutionStatus maps the BR Backup phase onto the runtime's execution status.
 func brBackupExecutionStatus(b *tidbbrv1.Backup) controller.BackupExecutionStatus {
 	exec := controller.BackupExecutionStatus{
-		OperatorBackupRef: &commonv1alpha1.TypedObjectRef{
+		OperatorBackupRef: &commonv1.TypedObjectRef{
 			Group: tidbbrv1.GroupName,
 			Kind:  "Backup",
 			Name:  b.Name,
@@ -518,7 +518,7 @@ func brBackupExecutionStatus(b *tidbbrv1.Backup) controller.BackupExecutionStatu
 
 	switch b.Status.Phase {
 	case tidbbrv1.BackupComplete:
-		exec.State = backupv1alpha1.BackupStateSucceeded
+		exec.State = backupv1.BackupStateSucceeded
 		if !b.Status.TimeCompleted.IsZero() {
 			completed := b.Status.TimeCompleted
 			exec.CompletedAt = &completed
@@ -527,14 +527,14 @@ func brBackupExecutionStatus(b *tidbbrv1.Backup) controller.BackupExecutionStatu
 			exec.Size = resource.NewQuantity(b.Status.BackupSize, resource.BinarySI)
 		}
 	case tidbbrv1.BackupFailed, tidbbrv1.BackupInvalid, tidbbrv1.BackupCleanFailed:
-		exec.State = backupv1alpha1.BackupStateFailed
+		exec.State = backupv1.BackupStateFailed
 		exec.Message = brFailureMessage(b)
 	case tidbbrv1.BackupScheduled, tidbbrv1.BackupRunning, tidbbrv1.BackupPrepare:
-		exec.State = backupv1alpha1.BackupStateRunning
+		exec.State = backupv1.BackupStateRunning
 	case "":
-		exec.State = backupv1alpha1.BackupStatePending
+		exec.State = backupv1.BackupStatePending
 	default:
-		exec.State = backupv1alpha1.BackupStateRunning
+		exec.State = backupv1.BackupStateRunning
 	}
 	return exec
 }
@@ -553,7 +553,7 @@ func brFailureMessage(b *tidbbrv1.Backup) string {
 // brRestoreExecutionStatus maps the BR Restore phase onto the runtime's execution status.
 func brRestoreExecutionStatus(r *tidbbrv1.Restore) controller.RestoreExecutionStatus {
 	exec := controller.RestoreExecutionStatus{
-		OperatorRestoreRef: &commonv1alpha1.TypedObjectRef{
+		OperatorRestoreRef: &commonv1.TypedObjectRef{
 			Group: tidbbrv1.GroupName,
 			Kind:  "Restore",
 			Name:  r.Name,
@@ -566,20 +566,20 @@ func brRestoreExecutionStatus(r *tidbbrv1.Restore) controller.RestoreExecutionSt
 
 	switch r.Status.Phase {
 	case tidbbrv1.RestoreComplete:
-		exec.State = backupv1alpha1.RestoreStateSucceeded
+		exec.State = backupv1.RestoreStateSucceeded
 		if !r.Status.TimeCompleted.IsZero() {
 			completed := r.Status.TimeCompleted
 			exec.CompletedAt = &completed
 		}
 	case tidbbrv1.RestoreFailed, tidbbrv1.RestoreInvalid:
-		exec.State = backupv1alpha1.RestoreStateFailed
+		exec.State = backupv1.RestoreStateFailed
 		exec.Message = brRestoreFailureMessage(r)
 	case tidbbrv1.RestoreScheduled, tidbbrv1.RestoreRunning:
-		exec.State = backupv1alpha1.RestoreStateRunning
+		exec.State = backupv1.RestoreStateRunning
 	case "":
-		exec.State = backupv1alpha1.RestoreStatePending
+		exec.State = backupv1.RestoreStatePending
 	default:
-		exec.State = backupv1alpha1.RestoreStateRunning
+		exec.State = backupv1.RestoreStateRunning
 	}
 	return exec
 }

@@ -47,7 +47,7 @@ func ensureBackupManagerRBAC(c *controller.Context, namespace string) error {
 		Name:      backupManagerName,
 		Namespace: namespace,
 		Labels: map[string]string{
-			"app.kubernetes.io/managed-by": "everest",
+			"app.kubernetes.io/managed-by": "openeverest",
 			contract.ProviderLabel:         common.ProviderName,
 		},
 	}

@@ -1,5 +1,5 @@
 # TLS can only be chosen when the Instance is created.
-apiVersion: core.openeverest.io/v1alpha1
+apiVersion: core.openeverest.io/v1
 kind: Instance
 metadata:
   name: test-instance

@@ -60,11 +60,11 @@ spec:
       try:
         - delete:
             ref:
-              apiVersion: backup.openeverest.io/v1alpha1
+              apiVersion: backup.openeverest.io/v1
               kind: Backup
               name: test-backup
         - wait:
-            apiVersion: backup.openeverest.io/v1alpha1
+            apiVersion: backup.openeverest.io/v1
             kind: Backup
             name: test-backup
             for:

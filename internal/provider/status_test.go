@@ -8,7 +8,7 @@ import (
 
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
-	corev1alpha1 "github.com/openeverest/openeverest/api/v2/core/v1alpha1"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
 	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 
 	tidbcorev1 "github.com/pingcap/tidb-operator/api/v2/core/v1alpha1"
@@ -170,7 +170,7 @@ func TestEvaluateStatusReportsUpgrade(t *testing.T) {
 	tikv := convergedGroup("tikv", 3)
 	tikv.version = "v8.5.8"
 	got := evaluateStatus([]groupRollout{convergedGroup("pd", 3), tikv, convergedGroup("tidb", 2)}, false)
-	want := []controller.Operation{{Type: corev1alpha1.ConditionUpgrading, Reason: reasonRollingOutVersion, Message: "Rolling out tikv to v8.5.8"}}
+	want := []controller.Operation{{Type: oecorev1.ConditionUpgrading, Reason: reasonRollingOutVersion, Message: "Rolling out tikv to v8.5.8"}}
 	if !reflect.DeepEqual(got.Operations, want) || got.Converged {
 		t.Errorf("operations = %+v converged=%v, want %+v", got.Operations, got.Converged, want)
 	}

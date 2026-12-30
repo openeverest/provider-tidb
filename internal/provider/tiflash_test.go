@@ -7,7 +7,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	corev1alpha1 "github.com/openeverest/openeverest/api/v2/core/v1alpha1"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
 	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 
 	tidbcorev1 "github.com/pingcap/tidb-operator/api/v2/core/v1alpha1"
@@ -19,13 +19,13 @@ func TestEnabledTiFlash(t *testing.T) {
 	replicas := func(n int32) *int32 { return &n }
 	tests := []struct {
 		name  string
-		comps map[string]corev1alpha1.ComponentSpec
+		comps map[string]oecorev1.ComponentSpec
 		want  bool
 	}{
-		{"absent", map[string]corev1alpha1.ComponentSpec{}, false},
-		{"zero replicas", map[string]corev1alpha1.ComponentSpec{common.ComponentTiFlash: {Replicas: replicas(0)}}, false},
-		{"replicas left to the default", map[string]corev1alpha1.ComponentSpec{common.ComponentTiFlash: {}}, true},
-		{"explicit replicas", map[string]corev1alpha1.ComponentSpec{common.ComponentTiFlash: {Replicas: replicas(2)}}, true},
+		{"absent", map[string]oecorev1.ComponentSpec{}, false},
+		{"zero replicas", map[string]oecorev1.ComponentSpec{common.ComponentTiFlash: {Replicas: replicas(0)}}, false},
+		{"replicas left to the default", map[string]oecorev1.ComponentSpec{common.ComponentTiFlash: {}}, true},
+		{"explicit replicas", map[string]oecorev1.ComponentSpec{common.ComponentTiFlash: {Replicas: replicas(2)}}, true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -122,8 +122,8 @@ func TestValidateTiDBTiFlashVersion(t *testing.T) {
 	}
 }
 
-func withTiFlash(in *corev1alpha1.Instance, replicas int32, version string) *corev1alpha1.Instance {
-	in.Spec.Components[common.ComponentTiFlash] = corev1alpha1.ComponentSpec{
+func withTiFlash(in *oecorev1.Instance, replicas int32, version string) *oecorev1.Instance {
+	in.Spec.Components[common.ComponentTiFlash] = oecorev1.ComponentSpec{
 		Type: common.ComponentTiFlash, Replicas: &replicas, Version: version,
 	}
 	return in

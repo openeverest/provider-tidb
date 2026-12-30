@@ -1,7 +1,7 @@
 # Source Instance with point-in-time recovery on s3-store. Both kinds of TLS
 # are on, as the UI creates new Instances, so the log backup jobs talk to PD
 # over mTLS.
-apiVersion: core.openeverest.io/v1alpha1
+apiVersion: core.openeverest.io/v1
 kind: Instance
 metadata:
   name: test-instance

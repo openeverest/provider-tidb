@@ -9,7 +9,7 @@ import (
 	"k8s.io/apimachinery/pkg/util/intstr"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	corev1alpha1 "github.com/openeverest/openeverest/api/v2/core/v1alpha1"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
 	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 
 	tidbcorev1 "github.com/pingcap/tidb-operator/api/v2/core/v1alpha1"
@@ -17,7 +17,7 @@ import (
 	"github.com/openeverest/provider-tidb/internal/common"
 )
 
-func withService(in *corev1alpha1.Instance, component string, svc *corev1alpha1.Service) *corev1alpha1.Instance {
+func withService(in *oecorev1.Instance, component string, svc *oecorev1.Service) *oecorev1.Instance {
 	comp := in.Spec.Components[component]
 	comp.Service = svc
 	in.Spec.Components[component] = comp
@@ -34,10 +34,10 @@ func syncServices(t *testing.T, c *controller.Context) bool {
 }
 
 func TestSyncExternalServices(t *testing.T) {
-	in := withService(testInstance("8.5.2"), common.ComponentTiDB, &corev1alpha1.Service{
+	in := withService(testInstance("8.5.2"), common.ComponentTiDB, &oecorev1.Service{
 		Type:                     corev1.ServiceTypeLoadBalancer,
 		Annotations:              map[string]string{"service.beta.kubernetes.io/linode-loadbalancer-throttle": "5"},
-		LoadBalancerSourceRanges: corev1alpha1.SourceRanges{"10.0.0.0/8"},
+		LoadBalancerSourceRanges: oecorev1.SourceRanges{"10.0.0.0/8"},
 	})
 	c, _ := tiproxyContext(t, in, nil)
 
@@ -70,7 +70,7 @@ func TestSyncExternalServices(t *testing.T) {
 
 	// LoadBalancer to NodePort: deleted first, so the cloud load balancer is
 	// released, then created again as NodePort.
-	withService(in, common.ComponentTiDB, &corev1alpha1.Service{Type: corev1.ServiceTypeNodePort})
+	withService(in, common.ComponentTiDB, &oecorev1.Service{Type: corev1.ServiceTypeNodePort})
 	if !syncServices(t, c) {
 		t.Error("switching to NodePort did not wait for the LoadBalancer Service to be deleted")
 	}
@@ -86,7 +86,7 @@ func TestSyncExternalServices(t *testing.T) {
 	}
 
 	// Back to in-cluster only: the external service goes.
-	withService(in, common.ComponentTiDB, &corev1alpha1.Service{Type: corev1.ServiceTypeClusterIP})
+	withService(in, common.ComponentTiDB, &oecorev1.Service{Type: corev1.ServiceTypeClusterIP})
 	syncServices(t, c)
 	if found, err := c.Exists(&corev1.Service{}, "orders-tidb-external"); err != nil || found {
 		t.Fatalf("external TiDB service still exists (err %v)", err)
@@ -95,7 +95,7 @@ func TestSyncExternalServices(t *testing.T) {
 
 func TestSyncExternalServicesTiProxy(t *testing.T) {
 	in := withService(withTiProxy(testInstance("8.5.2"), 2, ""), common.ComponentTiProxy,
-		&corev1alpha1.Service{Type: corev1.ServiceTypeNodePort})
+		&oecorev1.Service{Type: corev1.ServiceTypeNodePort})
 	c, _ := tiproxyContext(t, in, nil)
 
 	syncServices(t, c)
@@ -130,13 +130,13 @@ func externalService(name string, typ corev1.ServiceType, port, nodePort int32, 
 }
 
 func TestConnectionDetailsExternal(t *testing.T) {
-	lb := &corev1alpha1.Service{Type: corev1.ServiceTypeLoadBalancer}
-	nodePort := &corev1alpha1.Service{Type: corev1.ServiceTypeNodePort}
+	lb := &oecorev1.Service{Type: corev1.ServiceTypeLoadBalancer}
+	nodePort := &oecorev1.Service{Type: corev1.ServiceTypeNodePort}
 	tests := []struct {
 		name         string
 		tiproxy      bool
 		component    string
-		service      *corev1alpha1.Service
+		service      *oecorev1.Service
 		existing     *corev1.Service
 		wantHost     string
 		wantPort     string
@@ -212,24 +212,24 @@ func TestConnectionDetailsExternal(t *testing.T) {
 
 func TestValidateServices(t *testing.T) {
 	t.Run("unsupported type", func(t *testing.T) {
-		in := withService(testInstance("8.5.2"), common.ComponentTiDB, &corev1alpha1.Service{Type: corev1.ServiceTypeExternalName})
+		in := withService(testInstance("8.5.2"), common.ComponentTiDB, &oecorev1.Service{Type: corev1.ServiceTypeExternalName})
 		errs, _ := validateServices(in.Spec.Components)
 		if len(errs) != 1 || errs[0].Field != "spec.components[tidb].service.type" {
 			t.Fatalf("errors = %v, want one on spec.components[tidb].service.type", errs)
 		}
 	})
 	for _, typ := range supportedServiceTypes {
-		in := withService(withTiProxy(testInstance("8.5.2"), 1, ""), common.ComponentTiProxy, &corev1alpha1.Service{Type: typ})
+		in := withService(withTiProxy(testInstance("8.5.2"), 1, ""), common.ComponentTiProxy, &oecorev1.Service{Type: typ})
 		if errs, _ := validateServices(in.Spec.Components); len(errs) != 0 {
 			t.Errorf("%s: unexpected errors %v", typ, errs)
 		}
 	}
 	t.Run("tidb exposed behind tiproxy warns", func(t *testing.T) {
-		in := withService(withTiProxy(testInstance("8.5.2"), 1, ""), common.ComponentTiDB, &corev1alpha1.Service{Type: corev1.ServiceTypeLoadBalancer})
+		in := withService(withTiProxy(testInstance("8.5.2"), 1, ""), common.ComponentTiDB, &oecorev1.Service{Type: corev1.ServiceTypeLoadBalancer})
 		if _, warnings := validateServices(in.Spec.Components); len(warnings) != 1 {
 			t.Fatalf("warnings = %v, want one", warnings)
 		}
-		withService(in, common.ComponentTiProxy, &corev1alpha1.Service{Type: corev1.ServiceTypeLoadBalancer})
+		withService(in, common.ComponentTiProxy, &oecorev1.Service{Type: corev1.ServiceTypeLoadBalancer})
 		if _, warnings := validateServices(in.Spec.Components); len(warnings) != 0 {
 			t.Fatalf("warnings = %v, want none once TiProxy is exposed too", warnings)
 		}

@@ -6,7 +6,7 @@
 #   2. Provider CR applied (installed by the provider Helm chart)
 #   3. TiDB Operator v2 running
 #   4. Provider controller running
-apiVersion: core.openeverest.io/v1alpha1
+apiVersion: core.openeverest.io/v1
 kind: Instance
 metadata:
   name: example-tidb

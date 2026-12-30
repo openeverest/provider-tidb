@@ -1,6 +1,6 @@
 # The window opens at the full backup and runs to the log backup's checkpoint
 # (the previous script already saw the checkpoint pass the point).
-apiVersion: core.openeverest.io/v1alpha1
+apiVersion: core.openeverest.io/v1
 kind: Instance
 metadata:
   name: test-instance

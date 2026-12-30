@@ -313,7 +313,7 @@ kubectl get providers.core.openeverest.io tidb
 Create an instance:
 
 ```yaml
-apiVersion: core.openeverest.io/v1alpha1
+apiVersion: core.openeverest.io/v1
 kind: Instance
 metadata:
   name: my-tidb
@@ -371,7 +371,7 @@ metadata: {name: my-tidb-root-password}
 stringData:
   password: <your password>
 ---
-apiVersion: core.openeverest.io/v1alpha1
+apiVersion: core.openeverest.io/v1
 kind: Instance
 metadata: {name: my-tidb}
 spec:
@@ -456,7 +456,7 @@ stringData:
   AWS_ACCESS_KEY_ID: <key id>
   AWS_SECRET_ACCESS_KEY: <secret>
 ---
-apiVersion: backup.openeverest.io/v1alpha1
+apiVersion: backup.openeverest.io/v1
 kind: BackupStorage
 metadata: {name: my-s3}
 spec:
@@ -808,7 +808,7 @@ spec:
   ca:
     secretName: corp-ca          # tls.crt, tls.key of your CA, in the cert-manager namespace
 ---
-apiVersion: core.openeverest.io/v1alpha1
+apiVersion: core.openeverest.io/v1
 kind: Instance
 metadata:
   name: orders

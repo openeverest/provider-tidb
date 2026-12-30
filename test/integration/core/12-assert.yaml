@@ -1,5 +1,5 @@
 # While a change rolls out the Instance is not Ready, and clients can still connect.
-apiVersion: core.openeverest.io/v1alpha1
+apiVersion: core.openeverest.io/v1
 kind: Instance
 metadata:
   name: test-instance

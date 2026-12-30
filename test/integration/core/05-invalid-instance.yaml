@@ -1,6 +1,6 @@
 # An even number of PD replicas can never form a quorum, so the provider's
 # admission webhook denies the Instance before it is stored.
-apiVersion: core.openeverest.io/v1alpha1
+apiVersion: core.openeverest.io/v1
 kind: Instance
 metadata:
   name: test-invalid

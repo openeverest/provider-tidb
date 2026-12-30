@@ -7,8 +7,8 @@ import (
 	"k8s.io/apimachinery/pkg/util/intstr"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	commonv1alpha1 "github.com/openeverest/openeverest/api/v2/common/v1alpha1"
-	corev1alpha1 "github.com/openeverest/openeverest/api/v2/core/v1alpha1"
+	commonv1 "github.com/openeverest/openeverest/api/v2/common/v1"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
 	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 
 	tidbcorev1 "github.com/pingcap/tidb-operator/api/v2/core/v1alpha1"
@@ -78,8 +78,8 @@ var componentMetrics = []struct {
 // presents the cluster client certificate and verifies each component by its
 // service name, which every component certificate carries. An error reading
 // the operator objects keeps the published sources.
-func (p *Provider) MonitoringSources(c *controller.Context) (*corev1alpha1.MonitoringSources, error) {
-	sources := &corev1alpha1.MonitoringSources{}
+func (p *Provider) MonitoringSources(c *controller.Context) (*oecorev1.MonitoringSources, error) {
+	sources := &oecorev1.MonitoringSources{}
 	tidbCluster := &tidbcorev1.Cluster{}
 	found, err := c.Exists(tidbCluster, c.Name())
 	if err != nil {
@@ -102,7 +102,7 @@ func (p *Provider) MonitoringSources(c *controller.Context) (*corev1alpha1.Monit
 			continue
 		}
 		for _, port := range cm.ports {
-			endpoint := corev1alpha1.MetricsEndpoint{
+			endpoint := oecorev1.MetricsEndpoint{
 				Component: cm.component,
 				Kind:      cm.kind,
 				PodSelector: map[string]string{
@@ -123,15 +123,15 @@ func (p *Provider) MonitoringSources(c *controller.Context) (*corev1alpha1.Monit
 	return sources, nil
 }
 
-func clusterMetricsTLS(instance, component string) *corev1alpha1.MetricsEndpointTLS {
+func clusterMetricsTLS(instance, component string) *oecorev1.MetricsEndpointTLS {
 	clientSecret := clusterClientTLSSecretName(instance)
-	return &corev1alpha1.MetricsEndpointTLS{
-		TLSConfig: commonv1alpha1.TLSConfig{
-			CA: &commonv1alpha1.CABundleSource{
-				SecretKeyRef: &commonv1alpha1.SecretKeyRef{Name: clientSecret, Key: tlsKeyCA},
+	return &oecorev1.MetricsEndpointTLS{
+		TLSConfig: commonv1.TLSConfig{
+			CA: &commonv1.CABundleSource{
+				SecretKeyRef: &commonv1.SecretKeyRef{Name: clientSecret, Key: tlsKeyCA},
 			},
 		},
 		ServerName:                 instance + "-" + component,
-		ClientCertificateSecretRef: &commonv1alpha1.SecretRef{Name: clientSecret},
+		ClientCertificateSecretRef: &commonv1.SecretRef{Name: clientSecret},
 	}
 }

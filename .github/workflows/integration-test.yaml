@@ -40,7 +40,7 @@ env:
   # Ref of openeverest/openeverest to build the platform from: the commit
   # go.mod pins (its tag, or the commit of a pseudo-version). Move them
   # together.
-  OPENEVEREST_BRANCH: 83795954902d9d21024809732315de4f9485de48
+  OPENEVEREST_BRANCH: v2.0.0-rc.1
 
 jobs:
   run:

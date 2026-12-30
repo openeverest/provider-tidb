@@ -8,7 +8,7 @@ import (
 
 	"github.com/openeverest/openeverest/api/v2/contract"
 	"github.com/openeverest/openeverest/api/v2/contract/definitions"
-	corev1alpha1 "github.com/openeverest/openeverest/api/v2/core/v1alpha1"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
 	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 )
 
@@ -21,7 +21,7 @@ var userSecretRefPath = field.NewPath("spec", "userSecretRef")
 // the bootstrap SQL that sets the root password once, when the cluster is
 // created, so the Secret can only be named then; and a restore brings back the
 // backed-up cluster's root password, which the Secret would contradict.
-func validateUserSecretRef(instance, old *corev1alpha1.Instance) field.ErrorList {
+func validateUserSecretRef(instance, old *oecorev1.Instance) field.ErrorList {
 	if instance.Spec.UserSecretRef == nil {
 		return nil
 	}

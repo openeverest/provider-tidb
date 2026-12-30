@@ -2,7 +2,7 @@
 # fast lifecycle test (PD replicas must be odd; 1 is valid). It starts on the
 # older version bundle so the upgrade-version step can move it to the default,
 # with TLS on as the UI creates it; cert-manager issues the certificates.
-apiVersion: core.openeverest.io/v1alpha1
+apiVersion: core.openeverest.io/v1
 kind: Instance
 metadata:
   name: test-instance

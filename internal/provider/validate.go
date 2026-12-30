@@ -7,7 +7,7 @@ import (
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/util/validation/field"
 
-	corev1alpha1 "github.com/openeverest/openeverest/api/v2/core/v1alpha1"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
 	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 
 	"github.com/openeverest/provider-tidb/internal/common"
@@ -51,7 +51,7 @@ func (p *Provider) Validate(in controller.ValidationInput) controller.Validation
 			fmt.Sprintf("pd replicas must be an odd number, got %d", *pd.Replicas)))
 	}
 
-	var spec *corev1alpha1.ProviderSpec
+	var spec *oecorev1.ProviderSpec
 	if in.Provider != nil {
 		spec = &in.Provider.Spec
 	}

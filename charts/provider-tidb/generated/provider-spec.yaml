@@ -117,6 +117,7 @@ spec:
               type: string
           type: object
       type: tiproxy
+  defaultTopology: cluster
   defaultVersion: 8.5.8
   monitoring:
     componentTypes:

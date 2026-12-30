@@ -12,9 +12,9 @@ import (
 	"k8s.io/utils/ptr"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	backupv1alpha1 "github.com/openeverest/openeverest/api/v2/backup/v1alpha1"
-	commonv1alpha1 "github.com/openeverest/openeverest/api/v2/common/v1alpha1"
-	corev1alpha1 "github.com/openeverest/openeverest/api/v2/core/v1alpha1"
+	backupv1 "github.com/openeverest/openeverest/api/v2/backup/v1"
+	commonv1 "github.com/openeverest/openeverest/api/v2/common/v1"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
 
 	tidbbrv1 "github.com/pingcap/tidb-operator/api/v2/br/v1alpha1"
 )
@@ -32,7 +32,7 @@ func rootSecret(name, password string) *corev1.Secret {
 func ownRootSecret(instance, password string) *corev1.Secret {
 	s := rootSecret(rootSecretName(instance), password)
 	s.OwnerReferences = []metav1.OwnerReference{{
-		APIVersion: corev1alpha1.GroupVersion.String(),
+		APIVersion: oecorev1.GroupVersion.String(),
 		Kind:       "Instance",
 		Name:       instance,
 		UID:        types.UID("uid-" + instance),
@@ -52,14 +52,14 @@ func secretPassword(t *testing.T, cl client.Client, name string) (string, map[st
 
 // restoreFrom returns a Restore of backupName into the test Instance, and the
 // BR Restore the operator finished at completed.
-func restoreFrom(name, backupName string, completed time.Time) (*backupv1alpha1.Restore, *tidbbrv1.Restore) {
-	restore := &backupv1alpha1.Restore{
+func restoreFrom(name, backupName string, completed time.Time) (*backupv1.Restore, *tidbbrv1.Restore) {
+	restore := &backupv1.Restore{
 		ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: testNamespace, UID: types.UID("uid-" + name)},
-		Spec: backupv1alpha1.RestoreSpec{
-			InstanceRef: commonv1alpha1.ObjectRef{Name: "orders"},
-			DataSource: backupv1alpha1.DataSource{
-				Type:   backupv1alpha1.DataSourceTypeBackup,
-				Backup: &backupv1alpha1.DataSourceBackup{BackupRef: commonv1alpha1.ObjectRef{Name: backupName}},
+		Spec: backupv1.RestoreSpec{
+			InstanceRef: commonv1.ObjectRef{Name: "orders"},
+			DataSource: backupv1.DataSource{
+				Type:   backupv1.DataSourceTypeBackup,
+				Backup: &backupv1.DataSourceBackup{BackupRef: commonv1.ObjectRef{Name: backupName}},
 			},
 		},
 	}
@@ -69,10 +69,10 @@ func restoreFrom(name, backupName string, completed time.Time) (*backupv1alpha1.
 	return restore, br
 }
 
-func succeededBackup(name, origin string) *backupv1alpha1.Backup {
-	b := testBackup(backupv1alpha1.BackupStateSucceeded)
+func succeededBackup(name, origin string) *backupv1.Backup {
+	b := testBackup(backupv1.BackupStateSucceeded)
 	b.Name, b.UID = name, types.UID("uid-"+name)
-	b.Spec.Origin.InstanceRef = &commonv1alpha1.ObjectRef{Name: origin}
+	b.Spec.Origin.InstanceRef = &commonv1.ObjectRef{Name: origin}
 	return b
 }
 
@@ -114,7 +114,7 @@ func TestSyncRestoreAdoptsTheBackupRootPassword(t *testing.T) {
 	if err != nil {
 		t.Fatalf("SyncRestore: %v", err)
 	}
-	if exec.State != backupv1alpha1.RestoreStateSucceeded || exec.Message != "" {
+	if exec.State != backupv1.RestoreStateSucceeded || exec.Message != "" {
 		t.Errorf("restore state = %q, message %q", exec.State, exec.Message)
 	}
 	pw, ann := secretPassword(t, cl, rootSecretName("orders"))
@@ -139,7 +139,7 @@ func TestOlderRestoreDoesNotOverrideNewerRootPassword(t *testing.T) {
 		rootSecret(backupRootSecretName("monday"), "monday-pw"),
 		rootSecret(backupRootSecretName("tuesday"), "tuesday-pw"))
 
-	for _, r := range []*backupv1alpha1.Restore{newer, older, newer, older} {
+	for _, r := range []*backupv1.Restore{newer, older, newer, older} {
 		if _, err := New().SyncRestore(c, r); err != nil {
 			t.Fatalf("SyncRestore %s: %v", r.Name, err)
 		}
@@ -172,7 +172,7 @@ func TestRestoreWithUnknownRootPasswordSaysSo(t *testing.T) {
 	if err != nil {
 		t.Fatalf("SyncRestore: %v", err)
 	}
-	if exec.State != backupv1alpha1.RestoreStateSucceeded || !strings.Contains(exec.Message, "root password") {
+	if exec.State != backupv1.RestoreStateSucceeded || !strings.Contains(exec.Message, "root password") {
 		t.Errorf("restore state = %q, message %q", exec.State, exec.Message)
 	}
 	if pw, _ := secretPassword(t, cl, rootSecretName("orders")); pw != "generated" {

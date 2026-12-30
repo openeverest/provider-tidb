@@ -10,7 +10,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 
-	corev1alpha1 "github.com/openeverest/openeverest/api/v2/core/v1alpha1"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
 	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 
 	tidbcorev1 "github.com/pingcap/tidb-operator/api/v2/core/v1alpha1"
@@ -103,13 +103,13 @@ func TestValidateTiDBExplicitComponentVersionWins(t *testing.T) {
 
 const testNamespace = "db"
 
-func testInstance(bundle string) *corev1alpha1.Instance {
+func testInstance(bundle string) *oecorev1.Instance {
 	one := int32(1)
-	return &corev1alpha1.Instance{
+	return &oecorev1.Instance{
 		ObjectMeta: metav1.ObjectMeta{Name: "orders", Namespace: testNamespace},
-		Spec: corev1alpha1.InstanceSpec{
+		Spec: oecorev1.InstanceSpec{
 			Version: bundle,
-			Components: map[string]corev1alpha1.ComponentSpec{
+			Components: map[string]oecorev1.ComponentSpec{
 				common.ComponentPD:   {Type: common.ComponentPD, Replicas: &one},
 				common.ComponentTiKV: {Type: common.ComponentTiKV, Replicas: &one},
 				common.ComponentTiDB: {Type: common.ComponentTiDB, Replicas: &one},
@@ -118,14 +118,14 @@ func testInstance(bundle string) *corev1alpha1.Instance {
 	}
 }
 
-func testProvider() *corev1alpha1.Provider {
-	bundle := func(name, v string) corev1alpha1.VersionBundle {
-		return corev1alpha1.VersionBundle{Name: name, Components: versions(v, v, v)}
+func testProvider() *oecorev1.Provider {
+	bundle := func(name, v string) oecorev1.VersionBundle {
+		return oecorev1.VersionBundle{Name: name, Components: versions(v, v, v)}
 	}
-	return &corev1alpha1.Provider{
+	return &oecorev1.Provider{
 		ObjectMeta: metav1.ObjectMeta{Name: common.ProviderName},
-		Spec: corev1alpha1.ProviderSpec{
-			Versions: []corev1alpha1.VersionBundle{bundle("8.5.2", "v8.5.2"), bundle("7.5.5", "v7.5.5")},
+		Spec: oecorev1.ProviderSpec{
+			Versions: []oecorev1.VersionBundle{bundle("8.5.2", "v8.5.2"), bundle("7.5.5", "v7.5.5")},
 		},
 	}
 }
@@ -141,10 +141,10 @@ func runningGroups(version string) []client.Object {
 	return []client.Object{pd, tikv, tidb}
 }
 
-func validationContext(t *testing.T, in *corev1alpha1.Instance, objs ...client.Object) *controller.Context {
+func validationContext(t *testing.T, in *oecorev1.Instance, objs ...client.Object) *controller.Context {
 	t.Helper()
 	scheme := runtime.NewScheme()
-	for _, install := range []func(*runtime.Scheme) error{corev1alpha1.AddToScheme, tidbcorev1.Install} {
+	for _, install := range []func(*runtime.Scheme) error{oecorev1.AddToScheme, tidbcorev1.Install} {
 		if err := install(scheme); err != nil {
 			t.Fatalf("building scheme: %v", err)
 		}
@@ -171,7 +171,7 @@ func assertError(t *testing.T, err error, want string) {
 // or nil when there are none.
 func validateAll(c *controller.Context) error {
 	p := New()
-	provider := &corev1alpha1.Provider{}
+	provider := &oecorev1.Provider{}
 	if err := c.Client().Get(c.Context(), client.ObjectKey{Name: common.ProviderName}, provider); err != nil {
 		provider = nil
 	}

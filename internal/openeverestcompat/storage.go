@@ -11,7 +11,7 @@ package openeverestcompat
 import (
 	"fmt"
 
-	backupv1alpha1 "github.com/openeverest/openeverest/api/v2/backup/v1alpha1"
+	backupv1 "github.com/openeverest/openeverest/api/v2/backup/v1"
 	s3class "github.com/openeverest/openeverest/backupstorageclasses/v2/s3"
 	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 )
@@ -19,7 +19,7 @@ import (
 // BackupStorageS3 decodes a BackupStorage of the s3 class: its connection
 // parameters and the credentials of its authentication mode. It was
 // (*controller.Context).BackupStorageS3.
-func BackupStorageS3(c *controller.Context, bs *backupv1alpha1.BackupStorage) (s3class.Parameters, s3class.Credentials, error) {
+func BackupStorageS3(c *controller.Context, bs *backupv1.BackupStorage) (s3class.Parameters, s3class.Credentials, error) {
 	if err := checkS3Class(bs); err != nil {
 		return s3class.Parameters{}, s3class.Credentials{}, err
 	}
@@ -31,7 +31,7 @@ func BackupStorageS3(c *controller.Context, bs *backupv1alpha1.BackupStorage) (s
 }
 
 // checkS3Class returns an error unless bs is of the s3 BackupStorageClass.
-func checkS3Class(bs *backupv1alpha1.BackupStorage) error {
+func checkS3Class(bs *backupv1.BackupStorage) error {
 	if class := bs.Spec.BackupStorageClassRef.Name; class != s3class.ClassName {
 		return fmt.Errorf("BackupStorage %q is of BackupStorageClass %q, not %q", bs.Name, class, s3class.ClassName)
 	}
